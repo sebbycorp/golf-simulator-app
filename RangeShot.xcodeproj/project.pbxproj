@@ -1,0 +1,248 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A100000000000000000000C8 /* GolfSimulatorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000064 /* GolfSimulatorApp.swift */; };
+		A100000000000000000000C9 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000065 /* Theme.swift */; };
+		A100000000000000000000CA /* SessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000066 /* SessionModel.swift */; };
+		A100000000000000000000CB /* CameraRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000067 /* CameraRecorder.swift */; };
+		A100000000000000000000CC /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000068 /* CameraPreview.swift */; };
+		A100000000000000000000CD /* BallTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000069 /* BallTracker.swift */; };
+		A100000000000000000000CE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006A /* RootView.swift */; };
+		A100000000000000000000CF /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006B /* SetupView.swift */; };
+		A100000000000000000000D0 /* RecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006C /* RecordView.swift */; };
+		A100000000000000000000D1 /* ReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006D /* ReviewView.swift */; };
+		A100000000000000000000D2 /* CourseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006E /* CourseView.swift */; };
+		A100000000000000000000D3 /* ShotLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006F /* ShotLogView.swift */; };
+		A1000000000000000000012C /* GolfCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000000B /* GolfCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A10000000000000000000006 /* RangeShot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RangeShot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000064 /* GolfSimulatorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GolfSimulatorApp.swift; sourceTree = "<group>"; };
+		A10000000000000000000065 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		A10000000000000000000066 /* SessionModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionModel.swift; sourceTree = "<group>"; };
+		A10000000000000000000067 /* CameraRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraRecorder.swift; sourceTree = "<group>"; };
+		A10000000000000000000068 /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
+		A10000000000000000000069 /* BallTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BallTracker.swift; sourceTree = "<group>"; };
+		A1000000000000000000006A /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A1000000000000000000006B /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
+		A1000000000000000000006C /* RecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordView.swift; sourceTree = "<group>"; };
+		A1000000000000000000006D /* ReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewView.swift; sourceTree = "<group>"; };
+		A1000000000000000000006E /* CourseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseView.swift; sourceTree = "<group>"; };
+		A1000000000000000000006F /* ShotLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotLogView.swift; sourceTree = "<group>"; };
+		A10000000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000012C /* GolfCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000007 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000008 /* App */,
+				A10000000000000000000009 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000009 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000006 /* RangeShot.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000008 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000064 /* GolfSimulatorApp.swift */,
+				A10000000000000000000065 /* Theme.swift */,
+				A10000000000000000000066 /* SessionModel.swift */,
+				A10000000000000000000067 /* CameraRecorder.swift */,
+				A10000000000000000000068 /* CameraPreview.swift */,
+				A10000000000000000000069 /* BallTracker.swift */,
+				A1000000000000000000006A /* RootView.swift */,
+				A1000000000000000000006B /* SetupView.swift */,
+				A1000000000000000000006C /* RecordView.swift */,
+				A1000000000000000000006D /* ReviewView.swift */,
+				A1000000000000000000006E /* CourseView.swift */,
+				A1000000000000000000006F /* ShotLogView.swift */,
+				A10000000000000000000012 /* Info.plist */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000002 /* RangeShot */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000000D /* Build configuration list for PBXNativeTarget "RangeShot" */;
+			buildPhases = (
+				A10000000000000000000003 /* Sources */,
+				A10000000000000000000004 /* Frameworks */,
+				A10000000000000000000005 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = RangeShot;
+			packageProductDependencies = (
+				A1000000000000000000000B /* GolfCore */,
+			);
+			productName = RangeShot;
+			productReference = A10000000000000000000006 /* RangeShot.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A10000000000000000000002 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = A1000000000000000000000C /* Build configuration list for PBXProject "RangeShot" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = A10000000000000000000007;
+			packageReferences = (A1000000000000000000000A /* XCLocalSwiftPackageReference "GolfCore" */);
+			productRefGroup = A10000000000000000000009 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (A10000000000000000000002 /* RangeShot */);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A10000000000000000000005 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A100000000000000000000C8 /* GolfSimulatorApp.swift in Sources */,
+				A100000000000000000000C9 /* Theme.swift in Sources */,
+				A100000000000000000000CA /* SessionModel.swift in Sources */,
+				A100000000000000000000CB /* CameraRecorder.swift in Sources */,
+				A100000000000000000000CC /* CameraPreview.swift in Sources */,
+				A100000000000000000000CD /* BallTracker.swift in Sources */,
+				A100000000000000000000CE /* RootView.swift in Sources */,
+				A100000000000000000000CF /* SetupView.swift in Sources */,
+				A100000000000000000000D0 /* RecordView.swift in Sources */,
+				A100000000000000000000D1 /* ReviewView.swift in Sources */,
+				A100000000000000000000D2 /* CourseView.swift in Sources */,
+				A100000000000000000000D3 /* ShotLogView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A1000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A1000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A10000000000000000000010 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sebastian.rangeshot;
+				PRODUCT_NAME = RangeShot;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A10000000000000000000011 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sebastian.rangeshot;
+				PRODUCT_NAME = RangeShot;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A1000000000000000000000C = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000E /* Debug */, A1000000000000000000000F /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A1000000000000000000000D = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000010 /* Debug */, A10000000000000000000011 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A1000000000000000000000A /* XCLocalSwiftPackageReference "GolfCore" */ = {isa = XCLocalSwiftPackageReference; relativePath = .; };
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1000000000000000000000B /* GolfCore */ = {isa = XCSwiftPackageProductDependency; package = A1000000000000000000000A /* XCLocalSwiftPackageReference "GolfCore" */; productName = GolfCore; };
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A10000000000000000000001 /* Project object */;
+}
