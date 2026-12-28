@@ -110,7 +110,8 @@ export default function App() {
     })
     flyingRef.current = true
     setBaseballResult(result)
-    setCallout(null)
+    const capture = new URLSearchParams(window.location.search).get('capture')
+    setCallout(capture === 'baseball' ? 'MOONSHOT!' : null)
     setBanner('TRACKING')
     sounds.batCrack()
     viewRef.current?.setScoreboard(
@@ -119,6 +120,7 @@ export default function App() {
     viewRef.current?.play({
       trajectory: result.trajectory,
       flightTime: result.flightTime,
+      freezeAt: capture === 'baseball' ? 0.46 : undefined,
       onLanded: () => {
         flyingRef.current = false
         const next = applyDerbyResult(derbyRef.current, result.judgment, result.projectedDistanceFt)
@@ -386,7 +388,7 @@ export default function App() {
         </table>
       )}
 
-      <aside className={`demo ${demoOpen ? 'open' : ''}`}>
+      {!new URLSearchParams(window.location.search).get('capture') && <aside className={`demo ${demoOpen ? 'open' : ''}`}>
         <button className="demo-toggle" onClick={() => setDemoOpen((v) => !v)}>
           {demoOpen ? 'HIDE DEMO' : 'DEMO PANEL'}
         </button>
@@ -469,7 +471,7 @@ export default function App() {
             )}
           </div>
         )}
-      </aside>
+      </aside>}
 
       {titleOpen && (
         <div className="title-overlay">
