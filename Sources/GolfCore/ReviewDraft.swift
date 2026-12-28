@@ -3,13 +3,25 @@ public struct ReviewDraft: Equatable, Sendable {
     public var ballSpeedMph: Double?
     public var startDirectionDegrees: Double?
     public var launchAngleDegrees: Double
+    public var spinRpm: Double
+    public var club: Club
     public var estimateFailed: Bool
     public var clipFileName: String?
+    public var samples: [BallSample]
 
-    public init(estimate: ShotEstimate, cameraDistanceFeet: Double, clipFileName: String? = nil) {
+    public init(
+        estimate: ShotEstimate,
+        cameraDistanceFeet: Double,
+        clipFileName: String? = nil,
+        club: Club = .iron7,
+        samples: [BallSample] = []
+    ) {
         self.cameraDistanceFeet = cameraDistanceFeet
-        self.launchAngleDegrees = 18
+        self.club = club
+        self.launchAngleDegrees = club.defaultLaunchAngleDegrees
+        self.spinRpm = club.defaultSpinRpm
         self.clipFileName = clipFileName
+        self.samples = samples
         switch estimate {
         case let .measured(speed, direction):
             self.ballSpeedMph = speed
@@ -31,11 +43,19 @@ public struct ReviewDraft: Equatable, Sendable {
         ballSpeedMph != nil && startDirectionDegrees != nil
     }
 
+    public mutating func applyClubDefaults(_ club: Club) {
+        self.club = club
+        launchAngleDegrees = club.defaultLaunchAngleDegrees
+        spinRpm = club.defaultSpinRpm
+    }
+
     public func confirmedInput() -> ShotInput {
         ShotInput(
             ballSpeedMph: ballSpeedMph ?? 0,
             startDirectionDegrees: startDirectionDegrees ?? 0,
-            launchAngleDegrees: launchAngleDegrees
+            launchAngleDegrees: launchAngleDegrees,
+            spinRpm: spinRpm,
+            club: club
         )
     }
 }

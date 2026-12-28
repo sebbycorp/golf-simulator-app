@@ -24,6 +24,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Range Shot records your swing and the ball leaving the club so it can estimate the shot.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Range Shot listens for the club strike in hands-free bay mode so it can clip the swing automatically.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

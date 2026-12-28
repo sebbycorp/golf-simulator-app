@@ -19,6 +19,16 @@ final class ReviewDraftTests: XCTestCase {
     func testDefaultLaunchAngleIsEighteen() {
         let draft = ReviewDraft(estimate: .failed, cameraDistanceFeet: 10)
         XCTAssertEqual(draft.launchAngleDegrees, 18)
+        XCTAssertEqual(draft.club, .iron7)
+        XCTAssertEqual(draft.spinRpm, Club.iron7.defaultSpinRpm)
+    }
+
+    func testChangingClubUpdatesLaunchAndSpin() {
+        var draft = ReviewDraft(estimate: .failed, cameraDistanceFeet: 10)
+        draft.applyClubDefaults(.driver)
+        XCTAssertEqual(draft.launchAngleDegrees, Club.driver.defaultLaunchAngleDegrees)
+        XCTAssertEqual(draft.spinRpm, Club.driver.defaultSpinRpm)
+        XCTAssertEqual(draft.confirmedInput().club, .driver)
     }
 
     func testSlowSpeedIsOutsideANormalShot() {

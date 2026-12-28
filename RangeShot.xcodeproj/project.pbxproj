@@ -18,7 +18,14 @@
 		A100000000000000000000D1 /* ReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006D /* ReviewView.swift */; };
 		A100000000000000000000D2 /* CourseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006E /* CourseView.swift */; };
 		A100000000000000000000D3 /* ShotLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006F /* ShotLogView.swift */; };
+		A100000000000000000000D4 /* ClubPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000070 /* ClubPicker.swift */; };
+		A100000000000000000000D5 /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000071 /* Feedback.swift */; };
+		A100000000000000000000D6 /* RangeSceneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000072 /* RangeSceneView.swift */; };
+		A100000000000000000000D7 /* DispersionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000073 /* DispersionView.swift */; };
+		A100000000000000000000D8 /* ClosestToPinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000074 /* ClosestToPinView.swift */; };
+		A100000000000000000000D9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000075 /* Assets.xcassets */; };
 		A1000000000000000000012C /* GolfCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000000B /* GolfCore */; };
+		A1000000000000000000012D /* SceneKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000076 /* SceneKit.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -35,6 +42,13 @@
 		A1000000000000000000006D /* ReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewView.swift; sourceTree = "<group>"; };
 		A1000000000000000000006E /* CourseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseView.swift; sourceTree = "<group>"; };
 		A1000000000000000000006F /* ShotLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotLogView.swift; sourceTree = "<group>"; };
+		A10000000000000000000070 /* ClubPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClubPicker.swift; sourceTree = "<group>"; };
+		A10000000000000000000071 /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
+		A10000000000000000000072 /* RangeSceneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RangeSceneView.swift; sourceTree = "<group>"; };
+		A10000000000000000000073 /* DispersionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DispersionView.swift; sourceTree = "<group>"; };
+		A10000000000000000000074 /* ClosestToPinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClosestToPinView.swift; sourceTree = "<group>"; };
+		A10000000000000000000075 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A10000000000000000000076 /* SceneKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SceneKit.framework; path = System/Library/Frameworks/SceneKit.framework; sourceTree = SDKROOT; };
 		A10000000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -44,6 +58,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000012C /* GolfCore in Frameworks */,
+				A1000000000000000000012D /* SceneKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -55,6 +70,7 @@
 			children = (
 				A10000000000000000000008 /* App */,
 				A10000000000000000000009 /* Products */,
+				A10000000000000000000077 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -64,6 +80,14 @@
 				A10000000000000000000006 /* RangeShot.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000077 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000076 /* SceneKit.framework */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 		A10000000000000000000008 /* App */ = {
@@ -81,6 +105,12 @@
 				A1000000000000000000006D /* ReviewView.swift */,
 				A1000000000000000000006E /* CourseView.swift */,
 				A1000000000000000000006F /* ShotLogView.swift */,
+				A10000000000000000000070 /* ClubPicker.swift */,
+				A10000000000000000000071 /* Feedback.swift */,
+				A10000000000000000000072 /* RangeSceneView.swift */,
+				A10000000000000000000073 /* DispersionView.swift */,
+				A10000000000000000000074 /* ClosestToPinView.swift */,
+				A10000000000000000000075 /* Assets.xcassets */,
 				A10000000000000000000012 /* Info.plist */,
 			);
 			path = App;
@@ -137,7 +167,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		A10000000000000000000005 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A100000000000000000000D9 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -157,6 +194,11 @@
 				A100000000000000000000D1 /* ReviewView.swift in Sources */,
 				A100000000000000000000D2 /* CourseView.swift in Sources */,
 				A100000000000000000000D3 /* ShotLogView.swift in Sources */,
+				A100000000000000000000D4 /* ClubPicker.swift in Sources */,
+				A100000000000000000000D5 /* Feedback.swift in Sources */,
+				A100000000000000000000D6 /* RangeSceneView.swift in Sources */,
+				A100000000000000000000D7 /* DispersionView.swift in Sources */,
+				A100000000000000000000D8 /* ClosestToPinView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -196,12 +238,14 @@
 		A10000000000000000000010 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Range Shot listens for the club strike in hands-free bay mode so it can clip the swing automatically.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sebastian.rangeshot;
 				PRODUCT_NAME = RangeShot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -214,12 +258,14 @@
 		A10000000000000000000011 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Range Shot listens for the club strike in hands-free bay mode so it can clip the swing automatically.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sebastian.rangeshot;
 				PRODUCT_NAME = RangeShot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

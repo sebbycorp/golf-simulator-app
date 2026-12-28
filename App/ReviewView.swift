@@ -1,3 +1,4 @@
+import AVFoundation
 import AVKit
 import GolfCore
 import SwiftUI
@@ -12,16 +13,21 @@ struct ReviewView: View {
                 Text("Confirm the shot")
                     .font(.largeTitle.weight(.semibold))
 
+                ClubPicker(club: clubBinding)
+
                 if let clipURL = session.clipURL {
-                    VideoPlayer(player: player)
-                        .frame(height: 240)
+                    ReviewPlayer(
+                        url: clipURL,
+                        samples: session.trackedSamples,
+                        frameWidth: session.trackedFrameWidth,
+                        frameHeight: session.trackedFrameHeight
+                    )
+                        .frame(height: 260)
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .onAppear {
-                            let player = AVPlayer(url: clipURL)
-                            player.play()
-                            player.rate = 0.25
-                            self.player = player
-                        }
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .stroke(Theme.comicInk, lineWidth: 3)
+                        )
                 }
 
                 if session.draft?.estimateFailed == true {
@@ -36,7 +42,8 @@ struct ReviewView: View {
                     numberField("Ball speed, mph", value: speedBinding)
                     numberField("Start direction, degrees", value: directionBinding)
                     numberField("Launch angle, degrees", value: launchBinding)
-                    Text("Positive direction is right of the target. Launch angle starts at 18 degrees.")
+                    numberField("Spin, rpm", value: spinBinding)
+                    Text("Positive direction is right of the target. Club defaults fill launch and spin; you can still edit them.")
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
                 } else {
@@ -69,6 +76,16 @@ struct ReviewView: View {
         }
     }
 
+    private var clubBinding: Binding<Club> {
+        Binding(
+            get: { session.selectedClub },
+            set: { club in
+                session.selectedClub = club
+                session.draft?.applyClubDefaults(club)
+            }
+        )
+    }
+
     private var speedBinding: Binding<String> {
         Binding(
             get: { session.draft?.ballSpeedMph.map { String(format: "%.0f", $0) } ?? "" },
@@ -85,8 +102,15 @@ struct ReviewView: View {
 
     private var launchBinding: Binding<String> {
         Binding(
-            get: { String(format: "%.0f", session.draft?.launchAngleDegrees ?? 18) },
-            set: { session.draft?.launchAngleDegrees = Double($0) ?? 18 }
+            get: { String(format: "%.0f", session.draft?.launchAngleDegrees ?? session.selectedClub.defaultLaunchAngleDegrees) },
+            set: { session.draft?.launchAngleDegrees = Double($0) ?? session.selectedClub.defaultLaunchAngleDegrees }
+        )
+    }
+
+    private var spinBinding: Binding<String> {
+        Binding(
+            get: { String(format: "%.0f", session.draft?.spinRpm ?? session.selectedClub.defaultSpinRpm) },
+            set: { session.draft?.spinRpm = Double($0) ?? session.selectedClub.defaultSpinRpm }
         )
     }
 
@@ -100,5 +124,40 @@ struct ReviewView: View {
                 .padding(12)
                 .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+    }
+}
+
+struct ReviewPlayer: View {
+    let url: URL
+    let samples: [BallSample]
+    let frameWidth: Double
+    let frameHeight: Double
+    @State private var player = AVPlayer()
+
+    var body: some View {
+        ZStack {
+            VideoPlayer(player: player)
+            GeometryReader { proxy in
+                Path { path in
+                    guard samples.count >= 2, frameWidth > 0 else { return }
+                    for (index, sample) in samples.enumerated() {
+                        let point = CGPoint(
+                            x: sample.xPixels / frameWidth * proxy.size.width,
+                            y: sample.yPixels / max(frameHeight, 1) * proxy.size.height
+                        )
+                        if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    }
+                }
+                .stroke(Theme.comicGold, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                .shadow(color: Theme.comicInk, radius: 0, x: 1, y: 1)
+            }
+            .allowsHitTesting(false)
+        }
+        .onAppear {
+            player.replaceCurrentItem(with: AVPlayerItem(url: url))
+            player.play()
+            player.rate = 0.25
+        }
+        .onDisappear { player.pause() }
     }
 }

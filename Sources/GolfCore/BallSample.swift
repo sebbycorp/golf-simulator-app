@@ -1,4 +1,4 @@
-public struct BallSample: Equatable, Sendable {
+public struct BallSample: Equatable, Sendable, Codable {
     public var timeSeconds: Double
     public var xPixels: Double
     public var yPixels: Double
