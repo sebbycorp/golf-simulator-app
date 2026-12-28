@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#54B8FA</color>
+    <color name="comic_ink">#141824</color>
+    <color name="comic_gold">#FFD646</color>
+    <color name="comic_coral">#FF4E5B</color>
+</resources>

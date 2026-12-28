@@ -4,3 +4,12 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 .DS_Store
+android/.gradle/
+android/build/
+android/app/build/
+android/golfcore/build/
+android/local.properties
+android/.cxx/
+*.apk
+*.aab
+
