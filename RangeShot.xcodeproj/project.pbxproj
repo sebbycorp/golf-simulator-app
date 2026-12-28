@@ -211,6 +211,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_NO_COMMON_BLOCKS = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 			};
@@ -242,6 +243,7 @@
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Range Shot listens for the club strike in hands-free bay mode so it can clip the swing automatically.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.2;
+				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sebastian.rangeshot;
 				PRODUCT_NAME = RangeShot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

@@ -4,6 +4,14 @@ public enum BallLockStatus: String, Equatable, Sendable {
     case searching
     case ready
     case launched
+
+    public var pillText: String {
+        switch self {
+        case .searching: return "Searching for ball"
+        case .ready: return "Ball Ready — Swing!"
+        case .launched: return "Tracking the shot"
+        }
+    }
 }
 
 public struct BallLockSnapshot: Equatable, Sendable {
@@ -17,13 +25,7 @@ public struct BallLockSnapshot: Equatable, Sendable {
         self.steadyFrames = steadyFrames
     }
 
-    public var pillText: String {
-        switch status {
-        case .searching: return "Searching for ball"
-        case .ready: return "Ball Ready — Swing!"
-        case .launched: return "Tracking the shot"
-        }
-    }
+    public var pillText: String { status.pillText }
 }
 
 public enum BallLock {

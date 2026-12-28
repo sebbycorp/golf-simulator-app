@@ -15,6 +15,9 @@ final class BallLockTests: XCTestCase {
         )
         XCTAssertEqual(snapshot.status, .ready)
         XCTAssertEqual(snapshot.pillText, "Ball Ready — Swing!")
+        XCTAssertEqual(BallLockStatus.ready.pillText, "Ball Ready — Swing!")
+        XCTAssertEqual(BallLockStatus.searching.pillText, "Searching for ball")
+        XCTAssertEqual(BallLockStatus.launched.pillText, "Tracking the shot")
     }
 
     func testMissingBlobStaysSearching() {
