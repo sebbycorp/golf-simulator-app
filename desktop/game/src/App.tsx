@@ -73,14 +73,14 @@ export default function App() {
     })
     flyingRef.current = true
     setGolfResult(result)
-    setCallout(null)
+    const capture = new URLSearchParams(window.location.search).get('capture')
+    setCallout(capture === 'golf' ? 'CRUSHED!' : null)
     setBanner('TRACKING')
     sounds.golfThwack()
-    const capture = new URLSearchParams(window.location.search).get('capture')
     viewRef.current?.play({
       trajectory: result.trajectory,
       flightTime: result.flightTime,
-      freezeAt: capture === 'golf' ? 0.48 : undefined,
+      freezeAt: capture === 'golf' ? 0.30 : undefined,
       onLanded: () => {
         flyingRef.current = false
         setCallout(result.callout)
@@ -113,6 +113,9 @@ export default function App() {
     setCallout(null)
     setBanner('TRACKING')
     sounds.batCrack()
+    viewRef.current?.setScoreboard(
+      `HR ${derbyRef.current.homeRuns}    OUTS ${derbyRef.current.outs}/10\nEXIT ${result.exitVelocityMph.toFixed(0)} MPH    DIST ${result.projectedDistanceFt.toFixed(0)} FT`,
+    )
     viewRef.current?.play({
       trajectory: result.trajectory,
       flightTime: result.flightTime,
@@ -130,7 +133,8 @@ export default function App() {
         setBanner(next.roundOver ? 'ROUND OVER — 10 OUTS' : 'PLACE A NEW BALL DOWN')
         setShotNumber((n) => n + 1)
         viewRef.current?.setScoreboard(
-          `HR ${next.homeRuns}   OUTS ${next.outs}\nLONGEST ${next.longestHrFt ? `${next.longestHrFt.toFixed(0)} FT` : '--'}`,
+          `HR ${next.homeRuns}    OUTS ${next.outs}/10\nEXIT ${result.exitVelocityMph.toFixed(0)} MPH    DIST ${result.projectedDistanceFt.toFixed(0)} FT`,
+          result.judgment === 'HOME RUN' ? result.callout : '',
         )
       },
     })

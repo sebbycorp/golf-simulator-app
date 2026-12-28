@@ -2,16 +2,21 @@ import * as THREE from 'three'
 import { PIN_YARDS } from '../physics/golf'
 import { yardsToMeters } from '../physics/units'
 import {
-  GREEN,
   ROUGH,
   SAND,
-  SKY,
   addLights,
-  checkerTexture,
   makeCloud,
-  makeTree,
+  makeHill,
+  makeMountain,
+  makeOak,
+  makePine,
+  makeSkyDome,
+  makeSun,
+  mowedTexture,
   outlined,
+  shadowed,
   toon,
+  toonMap,
   yardSign,
 } from './comic'
 
@@ -21,76 +26,200 @@ export interface GolfWorld {
   tracer: THREE.Group
   flag: THREE.Group
   clouds: THREE.Group[]
+  water: THREE.Mesh
+  rings: THREE.Mesh[]
+}
+
+function makeBunker(x: number, z: number, scale = 1): THREE.Group {
+  const group = new THREE.Group()
+  const lip = outlined(new THREE.Mesh(new THREE.TorusGeometry(5.2 * scale, 0.55, 8, 20), toon(0x2f9a3c)), 1.04)
+  lip.rotation.x = Math.PI / 2
+  lip.position.y = 0.18
+  group.add(lip)
+  const sand = outlined(new THREE.Mesh(new THREE.SphereGeometry(4.8 * scale, 16, 12), toon(SAND)), 1.04)
+  sand.scale.set(1.25, 0.16, 0.9)
+  sand.position.y = 0.02
+  group.add(sand)
+  group.position.set(x, 0, z)
+  return group
+}
+
+function makeClubhouse(): THREE.Group {
+  const group = new THREE.Group()
+  const body = outlined(new THREE.Mesh(new THREE.BoxGeometry(16, 6, 8), toon(0xf2e2b8)), 1.03)
+  body.position.y = 3
+  group.add(body)
+  const roof = outlined(new THREE.Mesh(new THREE.ConeGeometry(11, 4.2, 4), toon(0xc4452d)), 1.04)
+  roof.position.y = 8
+  roof.rotation.y = Math.PI / 4
+  group.add(roof)
+  for (const x of [-4.5, 0, 4.5]) {
+    const window = outlined(new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 0.2), toon(0x7ec8ff)), 1.08)
+    window.position.set(x, 3.2, 4.1)
+    group.add(window)
+  }
+  const door = outlined(new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.2, 0.2), toon(0x6d3b1c)), 1.08)
+  door.position.set(0, 1.6, 4.1)
+  group.add(door)
+  return group
+}
+
+function makeGolfBag(): THREE.Group {
+  const group = new THREE.Group()
+  const bag = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 2.2, 10), toon(0xc4452d)), 1.08)
+  bag.position.y = 1.1
+  bag.rotation.z = 0.18
+  group.add(bag)
+  for (let i = 0; i < 4; i += 1) {
+    const club = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), toon(0xd9dde3)), 1.2)
+    club.position.set(-0.15 + i * 0.12, 2.2, 0)
+    club.rotation.z = 0.18
+    group.add(club)
+  }
+  const bench = outlined(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 0.7), toon(0x8a4b22)), 1.06)
+  bench.position.set(1.8, 0.55, 0.2)
+  group.add(bench)
+  return group
 }
 
 export function buildGolfWorld(): GolfWorld {
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(SKY)
-  scene.fog = new THREE.Fog(0x8fd0fa, 180, 420)
+  scene.fog = new THREE.Fog(0xb7e0ff, 160, 430)
   addLights(scene)
+  scene.add(makeSkyDome())
+  scene.add(makeSun())
 
-  const rough = new THREE.Mesh(new THREE.PlaneGeometry(220, 420), toon(ROUGH))
+  const rough = shadowed(new THREE.Mesh(new THREE.PlaneGeometry(260, 460), toon(ROUGH)), false, true)
   rough.rotation.x = -Math.PI / 2
-  rough.position.set(0, 0, 160)
+  rough.position.set(0, 0, 170)
   scene.add(rough)
 
-  const fairwayTex = checkerTexture('#38c752', '#2fb348', 18)
-  fairwayTex.repeat.set(4, 18)
-  const fairway = outlined(
-    new THREE.Mesh(
-      new THREE.PlaneGeometry(42, 340),
-      new THREE.MeshToonMaterial({ map: fairwayTex, gradientMap: undefined }),
-    ),
-    1.002,
+  const fairwayTex = mowedTexture('#3dcc58', '#2eae46')
+  fairwayTex.repeat.set(3, 16)
+  const fairway = shadowed(
+    new THREE.Mesh(new THREE.PlaneGeometry(40, 330), toonMap(fairwayTex)),
+    false,
+    true,
   )
   fairway.rotation.x = -Math.PI / 2
-  fairway.position.set(0, 0.03, 155)
+  fairway.position.set(0, 0.04, 155)
   scene.add(fairway)
 
-  const tee = outlined(new THREE.Mesh(new THREE.BoxGeometry(8, 0.18, 5), toon(0x2fbf4a)), 1.04)
-  tee.position.set(0, 0.09, 0)
-  scene.add(tee)
+  for (const [x, z, r, h, color] of [
+    [-48, 40, 16, 7, 0x1f8a38],
+    [50, 70, 18, 8, 0x187a32],
+    [-52, 140, 20, 9, 0x239644],
+    [54, 190, 17, 7.5, 0x1b8236],
+    [-50, 250, 19, 8.5, 0x208c3c],
+    [48, 300, 16, 7, 0x176e2c],
+  ] as Array<[number, number, number, number, number]>) {
+    const hill = makeHill(r, h, color)
+    hill.position.x = x
+    hill.position.z = z
+    scene.add(hill)
+  }
 
-  const green = outlined(new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 0.12, 28), toon(GREEN)), 1.03)
-  green.position.set(0, 0.06, yardsToMeters(PIN_YARDS))
+  for (const [x, z, w, h, color] of [
+    [-90, 340, 28, 36, 0x3d6f8a],
+    [-40, 360, 34, 44, 0x4a7f96],
+    [20, 370, 30, 40, 0x35657e],
+    [80, 350, 26, 34, 0x4d86a0],
+  ] as Array<[number, number, number, number, number]>) {
+    const mountain = makeMountain(w, h, color)
+    mountain.position.set(x, 0, z)
+    scene.add(mountain)
+  }
+
+  const tee = outlined(new THREE.Mesh(new THREE.BoxGeometry(9, 0.45, 6), toon(0x34c24e)), 1.04)
+  tee.position.set(0, 0.22, 0)
+  scene.add(tee)
+  const markers: Array<[number, number]> = [
+    [0xc4452d, -2.2],
+    [0xf4f1e4, 0],
+    [0x2f6fe0, 2.2],
+  ]
+  for (const [color, x] of markers) {
+    const marker = outlined(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, 0.35), toon(color)), 1.12)
+    marker.position.set(x, 0.52, -1.6)
+    scene.add(marker)
+  }
+  const bag = makeGolfBag()
+  bag.position.set(5.4, 0, -1.2)
+  scene.add(bag)
+
+  const greenTex = mowedTexture('#7aef68', '#5edc52', false)
+  greenTex.repeat.set(2, 2)
+  const green = outlined(new THREE.Mesh(new THREE.CylinderGeometry(14, 15, 0.55, 32), toonMap(greenTex)), 1.03)
+  green.position.set(0, 0.22, yardsToMeters(PIN_YARDS))
   scene.add(green)
 
-  const bunker = outlined(new THREE.Mesh(new THREE.SphereGeometry(5.4, 16, 12), toon(SAND)), 1.05)
-  bunker.scale.set(1.35, 0.18, 0.9)
-  bunker.position.set(16.5, 0.08, yardsToMeters(155))
-  scene.add(bunker)
+  const rings: THREE.Mesh[] = []
+  for (const radius of [3.2, 5.4, 7.6]) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 0.12, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfff1a0 }),
+    )
+    ring.rotation.x = Math.PI / 2
+    ring.position.set(0, 0.55, yardsToMeters(PIN_YARDS))
+    scene.add(ring)
+    rings.push(ring)
+  }
 
-  const bunker2 = outlined(new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 10), toon(SAND)), 1.05)
-  bunker2.scale.set(1.2, 0.16, 0.85)
-  bunker2.position.set(-18, 0.08, yardsToMeters(210))
-  scene.add(bunker2)
+  scene.add(makeBunker(16.8, yardsToMeters(152), 1.05))
+  scene.add(makeBunker(-17.5, yardsToMeters(208), 0.9))
+  scene.add(makeBunker(14.2, yardsToMeters(118), 0.75))
 
-  for (const yards of [50, 100, 150, 200, 250, 300, 350]) {
+  const water = outlined(
+    new THREE.Mesh(new THREE.CircleGeometry(11, 28), toon(0x2f8fe0)),
+    1.02,
+  )
+  water.rotation.x = -Math.PI / 2
+  water.position.set(-22, 0.08, yardsToMeters(132))
+  scene.add(water)
+  const foam = new THREE.Mesh(
+    new THREE.TorusGeometry(11.1, 0.28, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0xf4fbff }),
+  )
+  foam.rotation.x = Math.PI / 2
+  foam.position.copy(water.position)
+  foam.position.y = 0.12
+  scene.add(foam)
+
+  for (const yards of [100, 150, 200, 250, 300]) {
     const left = yardSign(String(yards))
-    left.position.set(-24, 0, yardsToMeters(yards))
+    left.position.set(-23, 0, yardsToMeters(yards))
     scene.add(left)
     const right = yardSign(String(yards))
-    right.position.set(24, 0, yardsToMeters(yards))
+    right.position.set(23, 0, yardsToMeters(yards))
     scene.add(right)
   }
 
-  for (let i = 0; i < 18; i += 1) {
-    const z = 12 + i * 18
-    const left = makeTree(1.1 + (i % 3) * 0.15)
-    left.position.set(-34 - (i % 4), 0, z)
+  for (let i = 0; i < 22; i += 1) {
+    const z = 8 + i * 15
+    const left = i % 2 === 0 ? makePine(1.15 + (i % 3) * 0.18, i) : makeOak(1.05 + (i % 4) * 0.12, i + 2)
+    left.position.set(-32 - (i % 5) * 1.4, 0, z)
     scene.add(left)
-    const right = makeTree(1.05 + ((i + 1) % 3) * 0.18)
-    right.position.set(34 + (i % 5), 0, z + 4)
+    const right = i % 2 === 1 ? makePine(1.1 + ((i + 1) % 3) * 0.16, i + 3) : makeOak(1.2 + (i % 3) * 0.1, i)
+    right.position.set(33 + (i % 4) * 1.5, 0, z + 5)
     scene.add(right)
   }
+
+  const clubhouse = makeClubhouse()
+  clubhouse.position.set(0, 0, yardsToMeters(PIN_YARDS) + 28)
+  scene.add(clubhouse)
+
+  const stands = outlined(new THREE.Mesh(new THREE.BoxGeometry(22, 3.2, 4), toon(0x3a6ea5)), 1.03)
+  stands.position.set(18, 1.6, yardsToMeters(PIN_YARDS) + 18)
+  scene.add(stands)
 
   const clouds: THREE.Group[] = []
   const cloudData: Array<[number, number, number, number]> = [
-    [-40, 28, 40, 1.2],
-    [30, 32, 80, 1.4],
-    [-10, 36, 150, 1.1],
-    [50, 30, 210, 1.3],
-    [-55, 34, 260, 1.5],
+    [-46, 30, 36, 1.3],
+    [34, 34, 78, 1.5],
+    [-12, 38, 150, 1.2],
+    [52, 32, 210, 1.4],
+    [-58, 36, 270, 1.6],
+    [18, 40, 40, 1.1],
   ]
   for (const [x, y, z, s] of cloudData) {
     const cloud = makeCloud()
@@ -101,32 +230,37 @@ export function buildGolfWorld(): GolfWorld {
   }
 
   const flag = new THREE.Group()
-  const pole = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 4.4, 8), toon(0xf4f1e4)), 1.2)
-  pole.position.y = 2.2
+  const pole = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 8), toon(0xf4f1e4)), 1.18)
+  pole.position.y = 2.6
   flag.add(pole)
-  const cloth = outlined(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.05), toon(0xf04a3a)), 1.04)
-  cloth.position.set(0.95, 3.7, 0)
+  const cloth = outlined(new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.2), toon(0xf04a3a)), 1.05)
+  cloth.position.set(1.1, 4.4, 0)
   flag.add(cloth)
-  flag.position.set(0, 0, yardsToMeters(PIN_YARDS))
+  flag.position.set(0, 0.4, yardsToMeters(PIN_YARDS))
   scene.add(flag)
 
   const ball = outlined(new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), toon(0xfff4a8)), 1.12)
-  ball.position.set(0, 0.28, 0.4)
+  ball.position.set(0, 0.55, 0.4)
   scene.add(ball)
 
-  const teePeg = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.22, 8), toon(0xf2d36b)), 1.2)
-  teePeg.position.set(0, 0.12, 0.4)
+  const teePeg = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.28, 8), toon(0xf2d36b)), 1.2)
+  teePeg.position.set(0, 0.42, 0.4)
   scene.add(teePeg)
 
   const tracer = new THREE.Group()
   scene.add(tracer)
 
-  return { scene, ball, tracer, flag, clouds }
+  return { scene, ball, tracer, flag, clouds, water, rings }
 }
 
 export function animateGolfWorld(world: GolfWorld, time: number): void {
-  world.flag.children[1].rotation.y = Math.sin(time * 2.4) * 0.35
+  world.flag.children[1].rotation.y = Math.sin(time * 2.6) * 0.4
   world.clouds.forEach((cloud, i) => {
     cloud.position.x += Math.sin(time * 0.15 + i) * 0.004
+  })
+  world.water.position.y = 0.08 + Math.sin(time * 2.2) * 0.03
+  world.rings.forEach((ring, i) => {
+    const pulse = 1 + Math.sin(time * 3 + i) * 0.06
+    ring.scale.setScalar(pulse)
   })
 }

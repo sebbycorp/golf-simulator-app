@@ -40,7 +40,8 @@ export function fenceDistanceFt(sprayAngleDeg: number): number {
 
 export function baseballCallout(judgment: BaseballJudgment, distanceFt: number): string {
   if (judgment === 'HOME RUN' && distanceFt >= 450) return 'MOONSHOT!'
-  if (judgment === 'HOME RUN') return 'HOME RUN!'
+  if (judgment === 'HOME RUN' && distanceFt >= 420) return 'UPPER DECK!'
+  if (judgment === 'HOME RUN') return 'GONE!'
   if (judgment === 'WARNING TRACK') return 'WARNING TRACK!'
   if (judgment === 'FOUL') return 'FOUL BALL!'
   return 'OUT!'

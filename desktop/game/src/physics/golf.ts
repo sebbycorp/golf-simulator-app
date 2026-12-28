@@ -82,10 +82,10 @@ export function golfCallout(result: {
   ballSpeedMph: number
   surface: GolfSurface
 }): string {
-  if (result.surface === 'green') return 'ON THE GREEN!'
-  if (result.apexFeet >= 130) return 'MOONSHOT!'
+  if (result.surface === 'green') return 'PIN SEEKER!'
+  if (result.apexFeet >= 130) return 'BOMBED!'
   if (result.ballSpeedMph >= 155 || result.carryYards >= 270) return 'CRUSHED!'
-  if (result.surface === 'fairway') return 'FAIRWAY!'
+  if (result.surface === 'fairway') return 'WHACK!'
   if (result.surface === 'bunker') return 'BUNKER!'
   return 'ROUGH!'
 }

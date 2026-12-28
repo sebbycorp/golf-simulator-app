@@ -4,15 +4,18 @@ import { feetToMeters } from '../physics/units'
 import {
   DIRT,
   GOLD,
-  SKY,
   WALL,
   addLights,
-  checkerTexture,
+  adBoard,
+  diamondGrassTexture,
   makeCloud,
+  makeMountain,
+  makeSkyDome,
+  makeSun,
   outlined,
+  shadowed,
   toon,
-  unlit,
-  yardSign,
+  toonMap,
 } from './comic'
 
 export interface BaseballWorld {
@@ -21,131 +24,288 @@ export interface BaseballWorld {
   tracer: THREE.Group
   scoreboard: THREE.Mesh
   clouds: THREE.Group[]
+  crowd: THREE.InstancedMesh
+  celebrating: boolean
 }
 
-function stripeTexture(): THREE.CanvasTexture {
+export function updateScoreboard(
+  mesh: THREE.Mesh,
+  text: string,
+  flash = '',
+): void {
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 256
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('canvas')
-  for (let i = 0; i < 8; i += 1) {
-    ctx.fillStyle = i % 2 === 0 ? '#34c24e' : '#2aa843'
-    ctx.fillRect(0, i * 32, 256, 32)
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.wrapS = THREE.RepeatWrapping
-  texture.wrapT = THREE.RepeatWrapping
-  texture.repeat.set(10, 10)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return texture
-}
-
-export function updateScoreboard(mesh: THREE.Mesh, text: string): void {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 256
+  canvas.width = 1024
+  canvas.height = 512
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  ctx.fillStyle = '#102016'
-  ctx.fillRect(0, 0, 512, 256)
+  ctx.fillStyle = '#101820'
+  ctx.fillRect(0, 0, 1024, 512)
   ctx.strokeStyle = '#ffd638'
-  ctx.lineWidth = 16
-  ctx.strokeRect(8, 8, 496, 240)
+  ctx.lineWidth = 22
+  ctx.strokeRect(12, 12, 1000, 488)
   ctx.fillStyle = '#ffe27a'
-  ctx.font = 'bold 54px Nunito, sans-serif'
+  ctx.font = 'bold 78px Bangers, Nunito, sans-serif'
   ctx.textAlign = 'center'
-  ctx.fillText('HOME RUN DERBY', 256, 70)
-  ctx.fillStyle = '#ffffff'
-  ctx.font = 'bold 42px Nunito, sans-serif'
-  const lines = text.split('\n')
-  lines.forEach((line, i) => ctx.fillText(line, 256, 130 + i * 48))
+  ctx.fillText('RANGE SHOT DERBY', 512, 96)
+  ctx.fillStyle = '#ffe27a'
+  ctx.font = 'bold 64px Nunito, sans-serif'
+  text.split('\n').forEach((line, i) => ctx.fillText(line, 512, 200 + i * 78))
+  if (flash) {
+    ctx.fillStyle = '#fa4752'
+    ctx.font = 'bold 92px Bangers, Nunito, sans-serif'
+    ctx.fillText(flash, 512, 455)
+  }
   const material = mesh.material as THREE.MeshBasicMaterial
   material.map?.dispose()
   material.map = new THREE.CanvasTexture(canvas)
   material.needsUpdate = true
 }
 
+function makeFloodlight(x: number, z: number): THREE.Group {
+  const group = new THREE.Group()
+  const pole = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 22, 8), toon(0xd9dde3)), 1.08)
+  pole.position.y = 11
+  group.add(pole)
+  const bank = outlined(new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.6), toon(0xfff1a0)), 1.06)
+  bank.position.set(0, 22.2, 0.4)
+  group.add(bank)
+  const beam = new THREE.Mesh(
+    new THREE.ConeGeometry(7, 18, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfff1a0, transparent: true, opacity: 0.12, side: THREE.DoubleSide }),
+  )
+  beam.position.set(0, 13, 4)
+  beam.rotation.x = Math.PI
+  group.add(beam)
+  group.position.set(x, 0, z)
+  return group
+}
+
+function makeSkyline(): THREE.Group {
+  const group = new THREE.Group()
+  const colors = [0x3d5a80, 0x4a6fa5, 0x2f4a6d, 0x5b7c99]
+  for (let i = 0; i < 14; i += 1) {
+    const h = 10 + (i % 5) * 4
+    const building = outlined(
+      new THREE.Mesh(new THREE.BoxGeometry(6 + (i % 3), h, 6), toon(colors[i % colors.length])),
+      1.03,
+    )
+    building.position.set(-48 + i * 7.4, h / 2, 0)
+    group.add(building)
+  }
+  return group
+}
+
 export function buildBaseballWorld(): BaseballWorld {
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(SKY)
-  scene.fog = new THREE.Fog(0x8fd0fa, 160, 380)
+  scene.fog = new THREE.Fog(0xb7e0ff, 150, 400)
   addLights(scene)
+  scene.add(makeSkyDome())
+  scene.add(makeSun())
 
-  const grass = new THREE.Mesh(
-    new THREE.CircleGeometry(feetToMeters(430), 64),
-    new THREE.MeshToonMaterial({ map: stripeTexture() }),
+  const grass = shadowed(
+    new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(430), 72), toonMap(diamondGrassTexture())),
+    false,
+    true,
   )
   grass.rotation.x = -Math.PI / 2
-  grass.position.y = 0
   scene.add(grass)
 
-  const dirt = outlined(new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(95), 40), toon(DIRT)), 1.01)
+  const warning = shadowed(
+    new THREE.Mesh(new THREE.RingGeometry(feetToMeters(348), feetToMeters(368), 64), toon(0xc4843a)),
+    false,
+    true,
+  )
+  warning.rotation.x = -Math.PI / 2
+  warning.position.y = 0.03
+  scene.add(warning)
+
+  const dirt = outlined(new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(95), 48), toon(DIRT)), 1.01)
   dirt.rotation.x = -Math.PI / 2
-  dirt.position.y = 0.03
+  dirt.position.y = 0.04
   scene.add(dirt)
 
-  const mound = outlined(new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.28, 20), toon(0xb56d32)), 1.05)
-  mound.position.set(0, 0.14, feetToMeters(60.5))
+  const diamond = outlined(new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(62), 4), toon(0x3dcc58)), 1.01)
+  diamond.rotation.x = -Math.PI / 2
+  diamond.rotation.z = Math.PI / 4
+  diamond.position.set(0, 0.05, feetToMeters(45))
+  scene.add(diamond)
+
+  const mound = outlined(new THREE.Mesh(new THREE.CylinderGeometry(2.7, 3.1, 0.38, 20), toon(0xb56d32)), 1.05)
+  mound.position.set(0, 0.18, feetToMeters(60.5))
   scene.add(mound)
 
-  const plate = outlined(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), toon(0xf4f1e4)), 1.1)
-  plate.position.set(0, 0.05, 0)
+  const plate = outlined(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.55), toon(0xf4f1e4)), 1.1)
+  plate.position.set(0, 0.07, 0)
   scene.add(plate)
 
+  for (const [x, z] of [
+    [feetToMeters(63.6), feetToMeters(63.6)],
+    [0, feetToMeters(127.3)],
+    [-feetToMeters(63.6), feetToMeters(63.6)],
+  ] as Array<[number, number]>) {
+    const base = outlined(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.7), toon(0xf4f1e4)), 1.1)
+    base.position.set(x, 0.08, z)
+    scene.add(base)
+  }
+
+  for (const x of [-1.3, 1.3]) {
+    const box = outlined(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 2.2), toon(0xf4f1e4)), 1.08)
+    box.position.set(x, 0.06, 0.2)
+    scene.add(box)
+  }
+
+  const foulMat = new THREE.MeshBasicMaterial({ color: 0xf4f1e4 })
+  for (const side of [-1, 1]) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.18, feetToMeters(330)), foulMat)
+    line.rotation.x = -Math.PI / 2
+    line.rotation.z = side * (Math.PI / 4)
+    line.position.set(side * feetToMeters(116), 0.06, feetToMeters(116))
+    scene.add(line)
+  }
+
   const wallRadius = feetToMeters(365)
-  for (let i = 0; i <= 24; i += 1) {
-    const angle = -Math.PI / 4 + (i / 24) * (Math.PI / 2)
-    const panel = outlined(new THREE.Mesh(new THREE.BoxGeometry(9.2, 7.2, 1.1), toon(WALL)), 1.03)
-    panel.position.set(Math.sin(angle) * wallRadius, 3.6, Math.cos(angle) * wallRadius)
-    panel.lookAt(0, 3.6, 0)
+  for (let i = 0; i <= 28; i += 1) {
+    const angle = -Math.PI / 4 + (i / 28) * (Math.PI / 2)
+    const panel = outlined(new THREE.Mesh(new THREE.BoxGeometry(8.8, 8.4, 1.2), toon(WALL)), 1.03)
+    panel.position.set(Math.sin(angle) * wallRadius, 4.2, Math.cos(angle) * wallRadius)
+    panel.lookAt(0, 4.2, 0)
     scene.add(panel)
   }
 
-  const poleGeo = new THREE.CylinderGeometry(0.12, 0.12, 12, 8)
-  const lfPole = outlined(new THREE.Mesh(poleGeo, toon(GOLD)), 1.2)
-  lfPole.position.set(-feetToMeters(LF_FENCE_FT) * Math.sin(Math.PI / 4), 6, feetToMeters(LF_FENCE_FT) * Math.cos(Math.PI / 4))
-  scene.add(lfPole)
-  const rfPole = outlined(new THREE.Mesh(poleGeo, toon(GOLD)), 1.2)
-  rfPole.position.set(feetToMeters(RF_FENCE_FT) * Math.sin(Math.PI / 4), 6, feetToMeters(RF_FENCE_FT) * Math.cos(Math.PI / 4))
-  scene.add(rfPole)
-
-  const markers: Array<[string, number, number]> = [
-    ['330', -feetToMeters(LF_FENCE_FT) * 0.72, feetToMeters(LF_FENCE_FT) * 0.72],
-    ['400', 0, feetToMeters(CF_FENCE_FT) - 4],
-    ['330', feetToMeters(RF_FENCE_FT) * 0.72, feetToMeters(RF_FENCE_FT) * 0.72],
+  const markers: Array<[string, number]> = [
+    ['330', -40],
+    ['375', -20],
+    ['400', 0],
+    ['375', 20],
+    ['330', 40],
   ]
-  for (const [label, x, z] of markers) {
-    const sign = yardSign(label)
-    sign.position.set(x, 2.2, z)
+  for (const [label, deg] of markers) {
+    const angle = (deg * Math.PI) / 180
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 128
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = '#145c28'
+      ctx.fillRect(0, 0, 256, 128)
+      ctx.fillStyle = '#ffe27a'
+      ctx.font = 'bold 72px Nunito, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText(label, 128, 82)
+    }
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.2, 3.1),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) }),
+    )
+    sign.position.set(Math.sin(angle) * (wallRadius - 0.8), 5.2, Math.cos(angle) * (wallRadius - 0.8))
+    sign.lookAt(0, 5.2, 0)
     scene.add(sign)
   }
 
-  const bleacherMat = toon(0x3a6ea5)
-  for (let i = 0; i < 5; i += 1) {
-    const row = outlined(new THREE.Mesh(new THREE.BoxGeometry(70, 1.1, 3.2), bleacherMat), 1.02)
-    row.position.set(0, 1.2 + i * 1.15, feetToMeters(CF_FENCE_FT) + 10 + i * 3.1)
-    scene.add(row)
+  const ads = [
+    ['COMET COLA', '#c4452d', -28],
+    ['INK BAT CO', '#2f6fe0', -10],
+    ['BAY BANK', '#f0b429', 12],
+    ['STAR CLEATS', '#7a3cff', 30],
+  ] as Array<[string, string, number]>
+  for (const [text, color, deg] of ads) {
+    const angle = (deg * Math.PI) / 180
+    const board = adBoard(text, color)
+    board.position.set(Math.sin(angle) * (wallRadius - 0.7), 2.2, Math.cos(angle) * (wallRadius - 0.7))
+    board.lookAt(0, 2.2, 0)
+    scene.add(board)
   }
 
-  const boardCanvas = checkerTexture('#102016', '#102016', 2)
+  const poleGeo = new THREE.CylinderGeometry(0.16, 0.16, 16, 8)
+  for (const side of [-1, 1]) {
+    const pole = outlined(new THREE.Mesh(poleGeo, toon(GOLD)), 1.15)
+    const dist = side < 0 ? LF_FENCE_FT : RF_FENCE_FT
+    pole.position.set(side * feetToMeters(dist) * Math.sin(Math.PI / 4), 8, feetToMeters(dist) * Math.cos(Math.PI / 4))
+    scene.add(pole)
+    const screen = outlined(new THREE.Mesh(new THREE.BoxGeometry(0.12, 6, 3.2), toon(0xf4f1e4)), 1.06)
+    screen.position.copy(pole.position)
+    screen.position.y = 11
+    scene.add(screen)
+  }
+
+  const standMat = toon(0x2f5f96)
+  for (let tier = 0; tier < 6; tier += 1) {
+    for (let i = 0; i <= 16; i += 1) {
+      const angle = -Math.PI / 3 + (i / 16) * ((Math.PI * 2) / 3)
+      const radius = feetToMeters(CF_FENCE_FT) + 12 + tier * 3.2
+      const row = outlined(new THREE.Mesh(new THREE.BoxGeometry(10, 1.15, 3.0), standMat), 1.02)
+      row.position.set(Math.sin(angle) * radius, 1.3 + tier * 1.25, Math.cos(angle) * radius)
+      row.lookAt(0, row.position.y, 0)
+      scene.add(row)
+    }
+  }
+
+  const crowdGeo = new THREE.SphereGeometry(0.62, 8, 6)
+  const crowdMat = toon(0xffffff)
+  crowdMat.vertexColors = true
+  const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, 180)
+  const dummy = new THREE.Object3D()
+  const palette = [0xfa4752, 0xffd638, 0x2f6fe0, 0x38c752, 0xffffff, 0xff8a3d]
+  for (let i = 0; i < 180; i += 1) {
+    const angle = -Math.PI / 3 + ((i % 30) / 29) * ((Math.PI * 2) / 3)
+    const tier = Math.floor(i / 30)
+    const radius = feetToMeters(CF_FENCE_FT) + 12 + tier * 3.2
+    dummy.position.set(Math.sin(angle) * radius, 2.15 + tier * 1.25, Math.cos(angle) * radius)
+    dummy.updateMatrix()
+    crowd.setMatrixAt(i, dummy.matrix)
+    crowd.setColorAt(i, new THREE.Color(palette[i % palette.length]))
+  }
+  crowd.instanceMatrix.needsUpdate = true
+  if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true
+  scene.add(crowd)
+
+  for (const [x, z] of [
+    [-70, 40],
+    [70, 40],
+    [-78, 110],
+    [78, 110],
+    [-40, 150],
+    [40, 150],
+  ] as Array<[number, number]>) {
+    scene.add(makeFloodlight(x, z))
+  }
+
+  const boardFrame = outlined(new THREE.Mesh(new THREE.BoxGeometry(34, 19, 1.4), toon(0x1a1a22)), 1.03)
+  boardFrame.position.set(0, 20, feetToMeters(CF_FENCE_FT) + 8)
+  scene.add(boardFrame)
   const scoreboard = new THREE.Mesh(
-    new THREE.PlaneGeometry(18, 9),
-    new THREE.MeshBasicMaterial({ map: boardCanvas }),
+    new THREE.PlaneGeometry(31, 16.5),
+    new THREE.MeshBasicMaterial({ color: 0x101820, side: THREE.DoubleSide }),
   )
-  scoreboard.position.set(0, 16, feetToMeters(CF_FENCE_FT) + 6)
-  scoreboard.scale.set(1.8, 1.8, 1)
+  scoreboard.position.set(0, 20, feetToMeters(CF_FENCE_FT) + 7.2)
+  scoreboard.rotation.y = Math.PI
   scene.add(scoreboard)
-  updateScoreboard(scoreboard, 'HR 0   OUTS 0\nLONGEST --')
+  updateScoreboard(scoreboard, 'HR 0    OUTS 0/10\nEXIT --    DIST --')
+
+  const skyline = makeSkyline()
+  skyline.position.set(0, 0, feetToMeters(CF_FENCE_FT) + 36)
+  scene.add(skyline)
+
+  for (const [x, z, w, h] of [
+    [-110, 210, 30, 38],
+    [110, 210, 28, 34],
+    [0, 230, 36, 42],
+  ] as Array<[number, number, number, number]>) {
+    const mountain = makeMountain(w, h, 0x4a6f86)
+    mountain.position.set(x, 0, z)
+    scene.add(mountain)
+  }
 
   const clouds: THREE.Group[] = []
-  for (const [x, y, z] of [
-    [-40, 30, 40],
-    [36, 34, 70],
-    [0, 38, 120],
-  ] as Array<[number, number, number]>) {
+  for (const [x, y, z, s] of [
+    [-42, 32, 36, 1.3],
+    [40, 36, 70, 1.5],
+    [0, 40, 120, 1.2],
+    [-20, 34, 20, 1.1],
+  ] as Array<[number, number, number, number]>) {
     const cloud = makeCloud()
     cloud.position.set(x, y, z)
+    cloud.scale.setScalar(s)
     scene.add(cloud)
     clouds.push(cloud)
   }
@@ -161,15 +321,21 @@ export function buildBaseballWorld(): BaseballWorld {
   const tracer = new THREE.Group()
   scene.add(tracer)
 
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 12), unlit(0xfff1a0))
-  sun.position.set(-50, 48, 30)
-  scene.add(sun)
-
-  return { scene, ball, tracer, scoreboard, clouds }
+  return { scene, ball, tracer, scoreboard, clouds, crowd, celebrating: false }
 }
 
 export function animateBaseballWorld(world: BaseballWorld, time: number): void {
   world.clouds.forEach((cloud, i) => {
     cloud.position.x += Math.sin(time * 0.12 + i) * 0.004
   })
+  if (!world.celebrating) return
+  const dummy = new THREE.Object3D()
+  for (let i = 0; i < world.crowd.count; i += 1) {
+    world.crowd.getMatrixAt(i, dummy.matrix)
+    dummy.matrix.decompose(dummy.position, dummy.quaternion, dummy.scale)
+    dummy.position.y += Math.sin(time * 10 + i) * 0.08
+    dummy.updateMatrix()
+    world.crowd.setMatrixAt(i, dummy.matrix)
+  }
+  world.crowd.instanceMatrix.needsUpdate = true
 }
