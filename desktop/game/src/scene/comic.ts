@@ -73,10 +73,10 @@ export function addLights(scene: THREE.Scene): THREE.DirectionalLight {
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.near = 4
   sun.shadow.camera.far = 280
-  sun.shadow.camera.left = -90
-  sun.shadow.camera.right = 90
-  sun.shadow.camera.top = 90
-  sun.shadow.camera.bottom = -90
+  sun.shadow.camera.left = -140
+  sun.shadow.camera.right = 140
+  sun.shadow.camera.top = 140
+  sun.shadow.camera.bottom = -140
   sun.shadow.bias = -0.0008
   scene.add(sun)
   const rim = new THREE.DirectionalLight(0x8ec8ff, 0.35)
@@ -92,41 +92,33 @@ export function makeSkyDome(): THREE.Mesh {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('canvas')
   const gradient = ctx.createLinearGradient(0, 0, 0, 512)
-  gradient.addColorStop(0, '#1d6fd0')
-  gradient.addColorStop(0.38, '#4eb4f5')
-  gradient.addColorStop(0.72, '#8fd4ff')
-  gradient.addColorStop(1, '#ffe7a0')
+  gradient.addColorStop(0, '#1a4fbf')
+  gradient.addColorStop(0.32, '#2f86e8')
+  gradient.addColorStop(0.62, '#6ec4ff')
+  gradient.addColorStop(0.84, '#ffd27a')
+  gradient.addColorStop(1, '#ffb36a')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 1024, 512)
 
   const sunX = 760
-  const sunY = 118
-  for (let i = 0; i < 18; i += 1) {
-    const angle = (i / 18) * Math.PI * 2
+  const sunY = 128
+  for (let i = 0; i < 16; i += 1) {
+    const angle = (i / 16) * Math.PI * 2
     ctx.beginPath()
     ctx.moveTo(sunX, sunY)
-    ctx.lineTo(sunX + Math.cos(angle) * 420, sunY + Math.sin(angle) * 280)
-    ctx.strokeStyle = 'rgba(255, 236, 140, 0.16)'
-    ctx.lineWidth = 18
+    ctx.lineTo(sunX + Math.cos(angle) * 460, sunY + Math.sin(angle) * 300)
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 244, 180, 0.28)' : 'rgba(255, 210, 90, 0.16)'
+    ctx.lineWidth = i % 2 === 0 ? 10 : 6
     ctx.stroke()
   }
-  const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 90)
-  sunGlow.addColorStop(0, '#fff7c2')
-  sunGlow.addColorStop(0.45, '#ffd24a')
+  const sunGlow = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 78)
+  sunGlow.addColorStop(0, '#fffbe0')
+  sunGlow.addColorStop(0.4, '#ffd24a')
   sunGlow.addColorStop(1, 'rgba(255, 210, 74, 0)')
   ctx.fillStyle = sunGlow
   ctx.beginPath()
-  ctx.arc(sunX, sunY, 90, 0, Math.PI * 2)
+  ctx.arc(sunX, sunY, 78, 0, Math.PI * 2)
   ctx.fill()
-
-  ctx.fillStyle = 'rgba(20, 18, 24, 0.08)'
-  for (let y = 8; y < 512; y += 14) {
-    for (let x = 8; x < 1024; x += 14) {
-      ctx.beginPath()
-      ctx.arc(x + ((y / 14) % 2) * 7, y, 1.6, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -175,13 +167,14 @@ export function makeOak(scale = 1, seed = 1): THREE.Group {
   )
   trunk.position.y = 1.8
   group.add(trunk)
-  const greens = [0x1c8a34, 0x27a83f, 0x34c24e, 0x176e2c]
+  const greens = [0x146b2c, 0x1c8a34, 0x2fbf4a, 0x4ad45c, 0x0f5424]
   const puffs: Array<[number, number, number, number]> = [
-    [0, 4.3, 0, 2.5],
-    [1.3, 4.8, 0.4, 1.7],
-    [-1.2, 4.6, -0.3, 1.8],
-    [0.3, 6.0, 0.1, 1.6],
-    [-0.4, 5.4, 0.8, 1.4],
+    [0, 4.1, 0, 2.6],
+    [1.4, 4.7, 0.5, 1.8],
+    [-1.3, 4.5, -0.4, 1.9],
+    [0.2, 6.1, 0.1, 1.7],
+    [-0.5, 5.5, 0.9, 1.45],
+    [0.8, 5.2, -0.8, 1.35],
   ]
   puffs.forEach(([x, y, z, r], i) => {
     const canopy = outlined(
@@ -300,10 +293,49 @@ export function makeHill(radius: number, height: number, color: number): THREE.M
   return hill
 }
 
-export function makeMountain(width: number, height: number, color: number): THREE.Mesh {
-  const mountain = outlined(new THREE.Mesh(new THREE.ConeGeometry(width, height, 6), toon(color)), 1.03)
-  mountain.position.y = height / 2
-  return mountain
+export function makeMountain(width: number, height: number, color: number): THREE.Group {
+  const group = new THREE.Group()
+  const ridge = outlined(new THREE.Mesh(new THREE.ConeGeometry(width, height, 7), toon(color)), 1.025)
+  ridge.position.y = height / 2
+  ridge.scale.set(1.15, 1, 0.72)
+  group.add(ridge)
+  const peak = outlined(new THREE.Mesh(new THREE.ConeGeometry(width * 0.42, height * 0.38, 6), toon(0xf4f7ff)), 1.04)
+  peak.position.y = height * 0.78
+  group.add(peak)
+  const side = outlined(new THREE.Mesh(new THREE.ConeGeometry(width * 0.55, height * 0.62, 6), toon(color)), 1.03)
+  side.position.set(width * 0.45, height * 0.31, 2)
+  side.scale.set(1, 1, 0.7)
+  group.add(side)
+  return group
+}
+
+export function makeTuft(color = 0x2fbf4a): THREE.Group {
+  const group = new THREE.Group()
+  for (let i = 0; i < 5; i += 1) {
+    const blade = outlined(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.7 + (i % 3) * 0.15, 5), toon(color)), 1.12)
+    blade.position.set((i - 2) * 0.12, 0.35, (i % 2) * 0.08)
+    blade.rotation.z = (i - 2) * 0.18
+    group.add(blade)
+  }
+  return group
+}
+
+export function makeRock(scale = 1): THREE.Mesh {
+  const rock = outlined(new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0), toon(0x8d8a84)), 1.06)
+  rock.scale.set(scale, scale * 0.7, scale * 0.9)
+  rock.position.y = 0.3 * scale
+  return rock
+}
+
+export function makeReed(): THREE.Group {
+  const group = new THREE.Group()
+  const stalk = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.6, 5), toon(0x3d8a32)), 1.15)
+  stalk.position.y = 0.8
+  group.add(stalk)
+  const head = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.45, 6), toon(0x6b3a1c)), 1.12)
+  head.position.y = 1.7
+  group.add(head)
+  return group
 }
 
 export function yardSign(text: string): THREE.Group {

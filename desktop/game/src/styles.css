@@ -158,28 +158,31 @@ input {
 }
 
 .callout {
-  top: 38%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(-6deg);
-  background: #fa4752;
+  top: 28%;
+  left: 28%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  background:
+    radial-gradient(circle at 30% 30%, #ffe27a 0 18%, transparent 19%),
+    #fa4752;
   color: #fff7e0;
-  border: 7px solid var(--ink);
-  box-shadow: 10px 10px 0 var(--ink);
-  padding: 14px 34px;
+  border: 0;
+  box-shadow: none;
+  padding: 42px 58px;
   font-family: Bangers, sans-serif;
   font-size: 78px;
   letter-spacing: 2px;
-  clip-path: polygon(8% 0, 92% 0, 100% 18%, 96% 50%, 100% 82%, 90% 100%, 10% 100%, 0 80%, 4% 48%, 0 16%);
+  clip-path: polygon(50% 0%, 61% 18%, 82% 8%, 78% 30%, 100% 38%, 80% 52%, 94% 74%, 70% 70%, 62% 96%, 48% 76%, 28% 94%, 30% 70%, 4% 68%, 20% 48%, 0% 32%, 24% 28%, 18% 6%, 40% 16%);
   animation: pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
-  text-shadow: 3px 3px 0 var(--ink);
+  text-shadow: 4px 4px 0 #141218;
+  filter: drop-shadow(6px 6px 0 #141218);
 }
 
 @keyframes pop {
   from {
-    transform: translate(-50%, -50%) rotate(-4deg) scale(0.6);
+    transform: translate(-50%, -50%) rotate(-8deg) scale(0.6);
   }
   to {
-    transform: translate(-50%, -50%) rotate(-4deg) scale(1);
+    transform: translate(-50%, -50%) rotate(-8deg) scale(1);
   }
 }
 

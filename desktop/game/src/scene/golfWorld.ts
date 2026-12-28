@@ -10,8 +10,11 @@ import {
   makeMountain,
   makeOak,
   makePine,
+  makeReed,
+  makeRock,
   makeSkyDome,
   makeSun,
+  makeTuft,
   mowedTexture,
   outlined,
   shadowed,
@@ -27,6 +30,7 @@ export interface GolfWorld {
   flag: THREE.Group
   clouds: THREE.Group[]
   water: THREE.Mesh
+  ripples: THREE.Mesh[]
   rings: THREE.Mesh[]
 }
 
@@ -46,21 +50,67 @@ function makeBunker(x: number, z: number, scale = 1): THREE.Group {
 
 function makeClubhouse(): THREE.Group {
   const group = new THREE.Group()
-  const body = outlined(new THREE.Mesh(new THREE.BoxGeometry(16, 6, 8), toon(0xf2e2b8)), 1.03)
-  body.position.y = 3
+  const body = outlined(new THREE.Mesh(new THREE.BoxGeometry(18, 7, 10), toon(0xf4e6c0)), 1.025)
+  body.position.y = 3.5
   group.add(body)
-  const roof = outlined(new THREE.Mesh(new THREE.ConeGeometry(11, 4.2, 4), toon(0xc4452d)), 1.04)
-  roof.position.y = 8
+  const roof = outlined(new THREE.Mesh(new THREE.ConeGeometry(13.5, 5.2, 4), toon(0xc4452d)), 1.03)
+  roof.position.y = 9.4
   roof.rotation.y = Math.PI / 4
   group.add(roof)
-  for (const x of [-4.5, 0, 4.5]) {
-    const window = outlined(new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 0.2), toon(0x7ec8ff)), 1.08)
-    window.position.set(x, 3.2, 4.1)
+  const eave = outlined(new THREE.Mesh(new THREE.BoxGeometry(20, 0.35, 12), toon(0x8a2f22)), 1.03)
+  eave.position.y = 7.1
+  group.add(eave)
+  for (const x of [-5.2, 0, 5.2]) {
+    const window = outlined(new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 0.18), toon(0x8fd4ff)), 1.08)
+    window.position.set(x, 4.1, 5.1)
     group.add(window)
+    const arch = outlined(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.18, 12, 1, false, 0, Math.PI), toon(0x8fd4ff)), 1.08)
+    arch.rotation.z = Math.PI / 2
+    arch.rotation.y = Math.PI / 2
+    arch.position.set(x, 5.4, 5.1)
+    group.add(arch)
   }
-  const door = outlined(new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.2, 0.2), toon(0x6d3b1c)), 1.08)
-  door.position.set(0, 1.6, 4.1)
+  const door = outlined(new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.4, 0.2), toon(0x6d3b1c)), 1.08)
+  door.position.set(0, 1.7, 5.1)
   group.add(door)
+  const porch = outlined(new THREE.Mesh(new THREE.BoxGeometry(12, 0.25, 3.2), toon(0xd9c49a)), 1.04)
+  porch.position.set(0, 0.2, 6.4)
+  group.add(porch)
+  for (let i = 0; i < 6; i += 1) {
+    const stripe = outlined(
+      new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 3.0), toon(i % 2 === 0 ? 0xc4452d : 0xf4f1e4)),
+      1.04,
+    )
+    stripe.position.set(-4.5 + i * 1.8, 3.3, 6.5)
+    group.add(stripe)
+  }
+  const rail = outlined(new THREE.Mesh(new THREE.BoxGeometry(16, 0.12, 0.12), toon(0xf4f1e4)), 1.1)
+  rail.position.set(0, 6.4, 5.3)
+  group.add(rail)
+  const pole = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 6, 6), toon(0xf4f1e4)), 1.15)
+  pole.position.set(8.2, 3, 5.4)
+  group.add(pole)
+  const banner = outlined(new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), toon(0xffd638)), 1.06)
+  banner.position.set(9.0, 5.4, 5.4)
+  group.add(banner)
+  return group
+}
+
+function makeGrandstand(): THREE.Group {
+  const group = new THREE.Group()
+  for (let tier = 0; tier < 4; tier += 1) {
+    const row = outlined(new THREE.Mesh(new THREE.BoxGeometry(16, 0.7, 2.2), toon(0x2f5f96)), 1.03)
+    row.position.set(0, 0.5 + tier * 0.85, tier * 1.5)
+    group.add(row)
+    for (let i = 0; i < 8; i += 1) {
+      const fan = outlined(
+        new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), toon([0xfa4752, 0xffd638, 0x2f6fe0, 0xffffff][i % 4])),
+        1.1,
+      )
+      fan.position.set(-6 + i * 1.7, 1.05 + tier * 0.85, tier * 1.5)
+      group.add(fan)
+    }
+  }
   return group
 }
 
@@ -170,20 +220,47 @@ export function buildGolfWorld(): GolfWorld {
   scene.add(makeBunker(14.2, yardsToMeters(118), 0.75))
 
   const water = outlined(
-    new THREE.Mesh(new THREE.CircleGeometry(11, 28), toon(0x2f8fe0)),
+    new THREE.Mesh(new THREE.CircleGeometry(11, 32), toon(0x2aa0ef)),
     1.02,
   )
   water.rotation.x = -Math.PI / 2
   water.position.set(-22, 0.08, yardsToMeters(132))
   scene.add(water)
   const foam = new THREE.Mesh(
-    new THREE.TorusGeometry(11.1, 0.28, 8, 28),
+    new THREE.TorusGeometry(11.1, 0.32, 8, 32),
     new THREE.MeshBasicMaterial({ color: 0xf4fbff }),
   )
   foam.rotation.x = Math.PI / 2
   foam.position.copy(water.position)
   foam.position.y = 0.12
   scene.add(foam)
+  const ripples: THREE.Mesh[] = []
+  for (const radius of [3.2, 5.6, 8.0]) {
+    const ripple = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 0.08, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xd7f3ff, transparent: true, opacity: 0.7 }),
+    )
+    ripple.rotation.x = Math.PI / 2
+    ripple.position.copy(water.position)
+    ripple.position.y = 0.14
+    scene.add(ripple)
+    ripples.push(ripple)
+  }
+  for (const [x, z, s] of [
+    [-30, yardsToMeters(128), 1.1],
+    [-14, yardsToMeters(136), 0.8],
+    [-26, yardsToMeters(140), 0.7],
+  ] as Array<[number, number, number]>) {
+    const rock = makeRock(s)
+    rock.position.x = x
+    rock.position.z = z
+    scene.add(rock)
+  }
+  for (let i = 0; i < 7; i += 1) {
+    const reed = makeReed()
+    reed.position.set(-32 + i * 1.1, 0, yardsToMeters(126) + (i % 2) * 1.4)
+    scene.add(reed)
+  }
 
   for (const yards of [100, 150, 200, 250, 300]) {
     const left = yardSign(String(yards))
@@ -208,9 +285,30 @@ export function buildGolfWorld(): GolfWorld {
   clubhouse.position.set(0, 0, yardsToMeters(PIN_YARDS) + 28)
   scene.add(clubhouse)
 
-  const stands = outlined(new THREE.Mesh(new THREE.BoxGeometry(22, 3.2, 4), toon(0x3a6ea5)), 1.03)
-  stands.position.set(18, 1.6, yardsToMeters(PIN_YARDS) + 18)
+  const stands = makeGrandstand()
+  stands.position.set(20, 0, yardsToMeters(PIN_YARDS) + 16)
   scene.add(stands)
+
+  for (let i = 0; i < 28; i += 1) {
+    const tuft = makeTuft(i % 2 === 0 ? 0x2fbf4a : 0x24963c)
+    const side = i % 2 === 0 ? -1 : 1
+    tuft.position.set(side * (22 + (i % 5)), 0, 10 + i * 10)
+    scene.add(tuft)
+    if (i % 4 === 0) {
+      const flower = outlined(new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), toon(i % 8 === 0 ? 0xffd638 : 0xfa4752)), 1.15)
+      flower.position.set(side * (23.5 + (i % 3)), 0.35, 12 + i * 10)
+      scene.add(flower)
+    }
+  }
+  for (const [x, z, s] of [
+    [-28, 48, 1.2],
+    [30, 90, 0.9],
+    [-26, 180, 1.0],
+  ] as Array<[number, number, number]>) {
+    const rock = makeRock(s)
+    rock.position.set(x, 0, z)
+    scene.add(rock)
+  }
 
   const clouds: THREE.Group[] = []
   const cloudData: Array<[number, number, number, number]> = [
@@ -250,7 +348,7 @@ export function buildGolfWorld(): GolfWorld {
   const tracer = new THREE.Group()
   scene.add(tracer)
 
-  return { scene, ball, tracer, flag, clouds, water, rings }
+  return { scene, ball, tracer, flag, clouds, water, ripples, rings }
 }
 
 export function animateGolfWorld(world: GolfWorld, time: number): void {
@@ -259,6 +357,10 @@ export function animateGolfWorld(world: GolfWorld, time: number): void {
     cloud.position.x += Math.sin(time * 0.15 + i) * 0.004
   })
   world.water.position.y = 0.08 + Math.sin(time * 2.2) * 0.03
+  world.ripples.forEach((ripple, i) => {
+    const pulse = 1 + Math.sin(time * 2.4 + i) * 0.08
+    ripple.scale.setScalar(pulse)
+  })
   world.rings.forEach((ring, i) => {
     const pulse = 1 + Math.sin(time * 3 + i) * 0.06
     ring.scale.setScalar(pulse)

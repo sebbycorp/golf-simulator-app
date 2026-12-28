@@ -1,7 +1,10 @@
 import * as THREE from 'three'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { sampleTrajectory, type TrajectoryPoint } from '../physics/integrate'
 import type { SportMode } from '../protocol/messages'
-import { GOLD, INK } from './comic'
+import { INK } from './comic'
 import { animateBaseballWorld, buildBaseballWorld, updateScoreboard, type BaseballWorld } from './baseballWorld'
 import { animateGolfWorld, buildGolfWorld, type GolfWorld } from './golfWorld'
 
@@ -15,6 +18,7 @@ export interface FlightPlayback {
 export class GameView {
   readonly renderer: THREE.WebGLRenderer
   readonly camera: THREE.PerspectiveCamera
+  private composer: EffectComposer
   private golf: GolfWorld
   private baseball: BaseballWorld
   private mode: SportMode = 'golf'
@@ -43,6 +47,9 @@ export class GameView {
     this.camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.1, 900)
     this.golf = buildGolfWorld()
     this.baseball = buildBaseballWorld()
+    this.composer = new EffectComposer(this.renderer)
+    this.composer.addPass(new RenderPass(this.golf.scene, this.camera))
+    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1920, 1080), 0.28, 0.55, 0.82))
     this.resize()
     this.resetCamera()
     this.loop = this.loop.bind(this)
@@ -55,6 +62,8 @@ export class GameView {
     this.resetBall()
     this.resetCamera()
     this.baseball.celebrating = false
+    const renderPass = this.composer.passes[0] as RenderPass
+    renderPass.scene = this.activeScene()
   }
 
   setScoreboard(text: string, flash = ''): void {
@@ -65,6 +74,7 @@ export class GameView {
     const width = this.canvas.clientWidth || window.innerWidth
     const height = this.canvas.clientHeight || window.innerHeight
     this.renderer.setSize(width, height, false)
+    this.composer.setSize(width, height)
     this.camera.aspect = width / Math.max(height, 1)
     this.camera.updateProjectionMatrix()
   }
@@ -83,9 +93,21 @@ export class GameView {
 
   burstCelebration(): void {
     this.baseball.celebrating = true
-    this.spawnBurst(0xffd638, 220, true)
-    this.spawnBurst(0xff5a4a, 160, false)
-    this.spawnBurst(0xffffff, 80, true)
+    this.spawnBurst(0xffd638, 220, true, undefined, -18)
+    this.spawnBurst(0xff5a4a, 180, true, undefined, 18)
+    this.spawnBurst(0xffffff, 90, true, undefined, 0)
+    this.spawnBurst(0xff9a2a, 120, false)
+    for (const [x, color] of [
+      [-22, 0xffd638],
+      [22, 0xff5a4a],
+    ] as Array<[number, number]>) {
+      const star = new THREE.Mesh(
+        new THREE.OctahedronGeometry(3.2, 0),
+        new THREE.MeshBasicMaterial({ color }),
+      )
+      star.position.set(x, 36, 116)
+      this.baseball.scene.add(star)
+    }
   }
 
   dispose(): void {
@@ -145,9 +167,18 @@ export class GameView {
       const a = visible[i - stride]
       const b = visible[i]
       const fade = i / visible.length
-      const radius = 0.05 + fade * 0.12
-      this.worldTracer().add(this.tracerSegment(a, b, radius + 0.05, INK, true))
-      this.worldTracer().add(this.tracerSegment(a, b, radius, this.mode === 'baseball' ? 0xff9a2a : GOLD))
+      const radius = 0.14 + fade * 0.32
+      this.worldTracer().add(this.tracerSegment(a, b, radius + 0.08, INK, true))
+      this.worldTracer().add(this.tracerSegment(a, b, radius, this.mode === 'baseball' ? 0xff7a1a : 0xffc43a))
+      this.worldTracer().add(this.tracerSegment(a, b, radius * 0.42, 0xfff6c8))
+      if (i % (stride * 2) === 0) {
+        const spark = new THREE.Mesh(
+          new THREE.SphereGeometry(0.12 + fade * 0.1, 6, 5),
+          new THREE.MeshBasicMaterial({ color: 0xfff1a0 }),
+        )
+        spark.position.set(b.z, b.y + 0.4, b.x)
+        this.worldTracer().add(spark)
+      }
     }
   }
 
@@ -174,8 +205,8 @@ export class GameView {
   private followCamera(point: TrajectoryPoint, landing: boolean): void {
     if (this.capture) {
       if (this.mode === 'golf') {
-        this.camera.position.set(26, 16, Math.max(point.x - 52, -18))
-        this.camera.lookAt(0, 5, point.x + 28)
+        this.camera.position.set(24, 14, Math.max(point.x - 58, -20))
+        this.camera.lookAt(point.z * 0.25, Math.max(point.y * 0.55, 6), point.x)
       } else {
         this.camera.position.set(6, 15, -16)
         this.camera.lookAt(0, 10, 92)
@@ -198,11 +229,17 @@ export class GameView {
     this.spawnBurst(color, 70, false, this.sparks)
   }
 
-  private spawnBurst(color: number, count: number, fireworks: boolean, replace?: THREE.Points | null): void {
+  private spawnBurst(
+    color: number,
+    count: number,
+    fireworks: boolean,
+    replace?: THREE.Points | null,
+    offsetX = 0,
+  ): void {
     const positions = new Float32Array(count * 3)
     const velocities: THREE.Vector3[] = []
     const origin = fireworks
-      ? new THREE.Vector3((Math.random() - 0.5) * 20, 26, 118)
+      ? new THREE.Vector3(offsetX, 34, 118)
       : this.worldBall().position
     for (let i = 0; i < count; i += 1) {
       positions[i * 3] = origin.x
@@ -216,7 +253,7 @@ export class GameView {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     const points = new THREE.Points(
       geometry,
-      new THREE.PointsMaterial({ color, size: fireworks ? 1.6 : 0.38, depthWrite: false }),
+      new THREE.PointsMaterial({ color, size: fireworks ? 2.4 : 0.38, depthWrite: false }),
     )
     points.userData.velocities = velocities
     points.userData.life = fireworks ? 2.2 : 0.9
@@ -284,6 +321,6 @@ export class GameView {
     }
 
     this.tickBursts(dt)
-    this.renderer.render(this.activeScene(), this.camera)
+    this.composer.render()
   }
 }

@@ -38,7 +38,7 @@ export function updateScoreboard(
   canvas.height = 512
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  ctx.fillStyle = '#101820'
+  ctx.fillStyle = '#142033'
   ctx.fillRect(0, 0, 1024, 512)
   ctx.strokeStyle = '#ffd638'
   ctx.lineWidth = 22
@@ -47,12 +47,12 @@ export function updateScoreboard(
   ctx.font = 'bold 78px Bangers, Nunito, sans-serif'
   ctx.textAlign = 'center'
   ctx.fillText('RANGE SHOT DERBY', 512, 96)
-  ctx.fillStyle = '#ffe27a'
-  ctx.font = 'bold 64px Nunito, sans-serif'
-  text.split('\n').forEach((line, i) => ctx.fillText(line, 512, 200 + i * 78))
+  ctx.fillStyle = '#ffffff'
+  ctx.font = 'bold 68px Nunito, sans-serif'
+  text.split('\n').forEach((line, i) => ctx.fillText(line, 512, 210 + i * 82))
   if (flash) {
     ctx.fillStyle = '#fa4752'
-    ctx.font = 'bold 92px Bangers, Nunito, sans-serif'
+    ctx.font = 'bold 96px Bangers, Nunito, sans-serif'
     ctx.fillText(flash, 512, 455)
   }
   const material = mesh.material as THREE.MeshBasicMaterial
@@ -82,15 +82,42 @@ function makeFloodlight(x: number, z: number): THREE.Group {
 
 function makeSkyline(): THREE.Group {
   const group = new THREE.Group()
-  const colors = [0x3d5a80, 0x4a6fa5, 0x2f4a6d, 0x5b7c99]
-  for (let i = 0; i < 14; i += 1) {
-    const h = 10 + (i % 5) * 4
-    const building = outlined(
-      new THREE.Mesh(new THREE.BoxGeometry(6 + (i % 3), h, 6), toon(colors[i % colors.length])),
-      1.03,
-    )
-    building.position.set(-48 + i * 7.4, h / 2, 0)
+  const colors = [0x3d5a80, 0xc45a3a, 0x2f4a6d, 0xd9a441, 0x4a6fa5, 0x6b4c7a]
+  for (let i = 0; i < 16; i += 1) {
+    const h = 12 + (i % 6) * 5
+    const w = 5 + (i % 3) * 1.4
+    const building = outlined(new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), toon(colors[i % colors.length])), 1.03)
+    building.position.set(-56 + i * 7.2, h / 2, (i % 2) * 2)
     group.add(building)
+    for (let row = 0; row < Math.floor(h / 3); row += 1) {
+      for (let col = 0; col < 2; col += 1) {
+        const win = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.7, 0.9),
+          new THREE.MeshBasicMaterial({ color: (row + col + i) % 3 === 0 ? 0xffe27a : 0x8fd4ff }),
+        )
+        win.position.set(-56 + i * 7.2 - 1.1 + col * 2.1, 2 + row * 2.6, 3.1 + (i % 2) * 2)
+        group.add(win)
+      }
+    }
+    if (i % 5 === 0) {
+      const spire = outlined(new THREE.Mesh(new THREE.ConeGeometry(0.5, 4, 6), toon(0xf4f1e4)), 1.08)
+      spire.position.set(-56 + i * 7.2, h + 2, (i % 2) * 2)
+      group.add(spire)
+    }
+  }
+  const tower = outlined(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 5, 10), toon(0x8a8f99)), 1.05)
+  tower.position.set(62, 16, 2)
+  group.add(tower)
+  const tank = outlined(new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), toon(0xc4452d)), 1.05)
+  tank.position.set(62, 19.5, 2)
+  group.add(tank)
+  const bridge = outlined(new THREE.Mesh(new THREE.BoxGeometry(28, 0.6, 2.2), toon(0xd9dde3)), 1.04)
+  bridge.position.set(-70, 8, 6)
+  group.add(bridge)
+  for (const x of [-80, -60]) {
+    const pier = outlined(new THREE.Mesh(new THREE.BoxGeometry(1.2, 10, 1.2), toon(0xb0b6c0)), 1.06)
+    pier.position.set(x, 5, 6)
+    group.add(pier)
   }
   return group
 }
@@ -105,7 +132,7 @@ export function buildBaseballWorld(): BaseballWorld {
   const grass = shadowed(
     new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(430), 72), toonMap(diamondGrassTexture())),
     false,
-    true,
+    false,
   )
   grass.rotation.x = -Math.PI / 2
   scene.add(grass)
@@ -133,6 +160,9 @@ export function buildBaseballWorld(): BaseballWorld {
   const mound = outlined(new THREE.Mesh(new THREE.CylinderGeometry(2.7, 3.1, 0.38, 20), toon(0xb56d32)), 1.05)
   mound.position.set(0, 0.18, feetToMeters(60.5))
   scene.add(mound)
+  const rubber = outlined(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.22), toon(0xf4f1e4)), 1.12)
+  rubber.position.set(0, 0.4, feetToMeters(60.5))
+  scene.add(rubber)
 
   const plate = outlined(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.55), toon(0xf4f1e4)), 1.1)
   plate.position.set(0, 0.07, 0)
@@ -229,28 +259,33 @@ export function buildBaseballWorld(): BaseballWorld {
   }
 
   const standMat = toon(0x2f5f96)
-  for (let tier = 0; tier < 6; tier += 1) {
-    for (let i = 0; i <= 16; i += 1) {
-      const angle = -Math.PI / 3 + (i / 16) * ((Math.PI * 2) / 3)
-      const radius = feetToMeters(CF_FENCE_FT) + 12 + tier * 3.2
-      const row = outlined(new THREE.Mesh(new THREE.BoxGeometry(10, 1.15, 3.0), standMat), 1.02)
-      row.position.set(Math.sin(angle) * radius, 1.3 + tier * 1.25, Math.cos(angle) * radius)
+  const deckCount = 10
+  for (let tier = 0; tier < deckCount; tier += 1) {
+    for (let i = 0; i <= 20; i += 1) {
+      const angle = -Math.PI / 2.4 + (i / 20) * (Math.PI / 1.2)
+      const radius = feetToMeters(CF_FENCE_FT) + 10 + tier * 2.8
+      const row = outlined(new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.35, 2.6), standMat), 1.02)
+      row.position.set(Math.sin(angle) * radius, 2.2 + tier * 1.45, Math.cos(angle) * radius)
       row.lookAt(0, row.position.y, 0)
       scene.add(row)
     }
   }
+  const roof = outlined(new THREE.Mesh(new THREE.BoxGeometry(70, 0.6, 8), toon(0xc4452d)), 1.02)
+  roof.position.set(0, 18.5, feetToMeters(CF_FENCE_FT) + 28)
+  scene.add(roof)
 
-  const crowdGeo = new THREE.SphereGeometry(0.62, 8, 6)
-  const crowdMat = toon(0xffffff)
-  crowdMat.vertexColors = true
-  const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, 180)
+  const crowdGeo = new THREE.SphereGeometry(1.15, 8, 6)
+  const crowdColors = new Float32Array(crowdGeo.attributes.position.count * 3).fill(1)
+  crowdGeo.setAttribute('color', new THREE.BufferAttribute(crowdColors, 3))
+  const crowdMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true })
+  const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, 420)
   const dummy = new THREE.Object3D()
   const palette = [0xfa4752, 0xffd638, 0x2f6fe0, 0x38c752, 0xffffff, 0xff8a3d]
-  for (let i = 0; i < 180; i += 1) {
-    const angle = -Math.PI / 3 + ((i % 30) / 29) * ((Math.PI * 2) / 3)
-    const tier = Math.floor(i / 30)
-    const radius = feetToMeters(CF_FENCE_FT) + 12 + tier * 3.2
-    dummy.position.set(Math.sin(angle) * radius, 2.15 + tier * 1.25, Math.cos(angle) * radius)
+  for (let i = 0; i < 420; i += 1) {
+    const angle = -Math.PI / 2.4 + ((i % 42) / 41) * (Math.PI / 1.2)
+    const tier = Math.floor(i / 42)
+    const radius = feetToMeters(CF_FENCE_FT) + 10 + tier * 2.8
+    dummy.position.set(Math.sin(angle) * radius, 3.15 + tier * 1.45, Math.cos(angle) * radius)
     dummy.updateMatrix()
     crowd.setMatrixAt(i, dummy.matrix)
     crowd.setColorAt(i, new THREE.Color(palette[i % palette.length]))
@@ -270,17 +305,25 @@ export function buildBaseballWorld(): BaseballWorld {
     scene.add(makeFloodlight(x, z))
   }
 
-  const boardFrame = outlined(new THREE.Mesh(new THREE.BoxGeometry(34, 19, 1.4), toon(0x1a1a22)), 1.03)
-  boardFrame.position.set(0, 20, feetToMeters(CF_FENCE_FT) + 8)
+  const boardFrame = outlined(new THREE.Mesh(new THREE.BoxGeometry(40, 24, 1.6), toon(0x1a1a22)), 1.03)
+  boardFrame.position.set(0, 26, feetToMeters(CF_FENCE_FT) + 8)
   scene.add(boardFrame)
   const scoreboard = new THREE.Mesh(
-    new THREE.PlaneGeometry(31, 16.5),
-    new THREE.MeshBasicMaterial({ color: 0x101820, side: THREE.DoubleSide }),
+    new THREE.PlaneGeometry(36.5, 21),
+    new THREE.MeshBasicMaterial({ color: 0xfff1a0, side: THREE.DoubleSide }),
   )
-  scoreboard.position.set(0, 20, feetToMeters(CF_FENCE_FT) + 7.2)
+  scoreboard.position.set(0, 26, feetToMeters(CF_FENCE_FT) + 7.1)
   scoreboard.rotation.y = Math.PI
   scene.add(scoreboard)
   updateScoreboard(scoreboard, 'HR 0    OUTS 0/10\nEXIT --    DIST --')
+  for (const x of [-16, 16]) {
+    const pole = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6, 6), toon(0xf4f1e4)), 1.15)
+    pole.position.set(x, 40, feetToMeters(CF_FENCE_FT) + 8)
+    scene.add(pole)
+    const pennant = outlined(new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), toon(x < 0 ? 0xfa4752 : 0xffd638)), 1.06)
+    pennant.position.set(x + 1.6, 42, feetToMeters(CF_FENCE_FT) + 8)
+    scene.add(pennant)
+  }
 
   const skyline = makeSkyline()
   skyline.position.set(0, 0, feetToMeters(CF_FENCE_FT) + 36)
