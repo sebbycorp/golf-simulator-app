@@ -4,3 +4,10 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 .DS_Store
+desktop/game/node_modules/
+desktop/game/dist/
+desktop/tracker/__pycache__/
+desktop/tracker/tests/__pycache__/
+desktop/tracker/node_modules/
+desktop/tracker/stereo_calib.json
+*.pyc

@@ -1,0 +1,35 @@
+name: Desktop simulator tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install game dependencies
+        working-directory: desktop/game
+        run: npm install
+      - name: Build game
+        working-directory: desktop/game
+        run: npm run build
+      - name: Run TypeScript tests
+        working-directory: desktop/game
+        run: npm test
+      - name: Install tracker dependencies
+        working-directory: desktop/tracker
+        run: python -m pip install -r requirements.txt
+      - name: Run Python tests
+        working-directory: desktop/tracker
+        run: python -m pytest -q

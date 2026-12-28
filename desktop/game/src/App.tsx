@@ -1,0 +1,504 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { sounds } from './audio/sfx'
+import { applyDerbyResult, createDerbyState, derbyBonusCallout, type DerbyState } from './game/derby'
+import { BASEBALL_PRESETS, defaultSliders, GOLF_PRESETS } from './game/presets'
+import { flyBaseball, type BaseballFlightResult } from './physics/baseball'
+import { flyGolf, GOLF_CLUBS, type GolfClub, type GolfFlightResult } from './physics/golf'
+import {
+  DEFAULT_BALL_STATUS,
+  DEFAULT_CAMERA_STATUS,
+  TrackerClient,
+} from './protocol/socket'
+import type {
+  BallColor,
+  BallLockStatus,
+  SportMode,
+  TrackerCameraStatus,
+} from './protocol/messages'
+import { GameView } from './scene/GameView'
+
+interface GolfHistoryRow {
+  shot: number
+  club: GolfClub
+  carry: number
+  total: number
+  speed: number
+  spray: number
+}
+
+function formatOffline(yards: number): string {
+  if (Math.abs(yards) < 0.5) return '0 YDS'
+  return `${Math.abs(yards).toFixed(0)} YDS ${yards > 0 ? 'R' : 'L'}`
+}
+
+export default function App() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const viewRef = useRef<GameView | null>(null)
+  const trackerRef = useRef<TrackerClient | null>(null)
+  const modeRef = useRef<SportMode>('golf')
+  const clubRef = useRef<GolfClub>('Driver')
+  const flyingRef = useRef(false)
+  const derbyRef = useRef<DerbyState>(createDerbyState(1))
+
+  const [mode, setMode] = useState<SportMode>('golf')
+  const [club, setClub] = useState<GolfClub>('Driver')
+  const [player, setPlayer] = useState(1)
+  const [shotNumber, setShotNumber] = useState(1)
+  const [banner, setBanner] = useState('PLACE A BALL DOWN')
+  const [callout, setCallout] = useState<string | null>(null)
+  const [demoOpen, setDemoOpen] = useState(true)
+  const [muted, setMuted] = useState(false)
+  const [connected, setConnected] = useState(false)
+  const [cameras, setCameras] = useState<TrackerCameraStatus>(DEFAULT_CAMERA_STATUS)
+  const [ballLock, setBallLock] = useState<BallLockStatus>(DEFAULT_BALL_STATUS)
+  const [ballColor, setBallColor] = useState<BallColor>('yellow')
+  const [history, setHistory] = useState<GolfHistoryRow[]>([])
+  const [golfResult, setGolfResult] = useState<GolfFlightResult | null>(null)
+  const [baseballResult, setBaseballResult] = useState<BaseballFlightResult | null>(null)
+  const [derby, setDerby] = useState<DerbyState>(createDerbyState(1))
+  const [sliders, setSliders] = useState(defaultSliders('golf'))
+  const [titleOpen, setTitleOpen] = useState(true)
+
+  modeRef.current = mode
+  clubRef.current = club
+  derbyRef.current = derby
+
+  const fireGolf = useCallback((speedMph: number, launchDeg: number, sprayDeg: number, nextClub = clubRef.current) => {
+    if (flyingRef.current) return
+    const result = flyGolf({
+      ballSpeedMph: speedMph,
+      launchAngleDeg: launchDeg,
+      sprayAngleDeg: sprayDeg,
+      club: nextClub,
+    })
+    flyingRef.current = true
+    setGolfResult(result)
+    const capture = new URLSearchParams(window.location.search).get('capture')
+    setCallout(capture === 'golf' ? `CRUSHED · ${result.carryYards.toFixed(0)} YDS` : null)
+    setBanner('TRACKING')
+    sounds.golfThwack()
+    viewRef.current?.play({
+      trajectory: result.trajectory,
+      flightTime: result.flightTime,
+      freezeAt: capture === 'golf' ? 0.30 : undefined,
+      onLanded: () => {
+        flyingRef.current = false
+        setCallout(result.callout)
+        setBanner('PLACE A NEW BALL DOWN')
+        setShotNumber((n) => n + 1)
+        setHistory((rows) => [
+          {
+            shot: rows.length + 1,
+            club: nextClub,
+            carry: result.carryYards,
+            total: result.totalYards,
+            speed: result.ballSpeedMph,
+            spray: result.offlineYards,
+          },
+          ...rows,
+        ].slice(0, 12))
+      },
+    })
+  }, [])
+
+  const fireBaseball = useCallback((speedMph: number, launchDeg: number, sprayDeg: number) => {
+    if (flyingRef.current || derbyRef.current.roundOver) return
+    const result = flyBaseball({
+      exitVelocityMph: speedMph,
+      launchAngleDeg: launchDeg,
+      sprayAngleDeg: sprayDeg,
+    })
+    flyingRef.current = true
+    setBaseballResult(result)
+    const capture = new URLSearchParams(window.location.search).get('capture')
+    setCallout(capture === 'baseball' ? `MOONSHOT · ${result.projectedDistanceFt.toFixed(0)} FT` : null)
+    setBanner('TRACKING')
+    sounds.batCrack()
+    viewRef.current?.setScoreboard(
+      `HR ${derbyRef.current.homeRuns}    OUTS ${derbyRef.current.outs}/10\nEXIT ${result.exitVelocityMph.toFixed(0)} MPH    DIST ${result.projectedDistanceFt.toFixed(0)} FT`,
+    )
+    viewRef.current?.play({
+      trajectory: result.trajectory,
+      flightTime: result.flightTime,
+      freezeAt: capture === 'baseball' ? 0.46 : undefined,
+      onLanded: () => {
+        flyingRef.current = false
+        const next = applyDerbyResult(derbyRef.current, result.judgment, result.projectedDistanceFt)
+        derbyRef.current = next
+        setDerby(next)
+        const bonus = derbyBonusCallout(next)
+        setCallout(bonus ?? result.callout)
+        if (result.judgment === 'HOME RUN') {
+          sounds.homeRun()
+          viewRef.current?.burstCelebration()
+        }
+        setBanner(next.roundOver ? 'ROUND OVER — 10 OUTS' : 'PLACE A NEW BALL DOWN')
+        setShotNumber((n) => n + 1)
+        viewRef.current?.setScoreboard(
+          `HR ${next.homeRuns}    OUTS ${next.outs}/10\nEXIT ${result.exitVelocityMph.toFixed(0)} MPH    DIST ${result.projectedDistanceFt.toFixed(0)} FT`,
+          result.judgment === 'HOME RUN' ? result.callout : '',
+        )
+      },
+    })
+  }, [])
+
+  const fireCurrent = useCallback(() => {
+    if (modeRef.current === 'golf') {
+      fireGolf(sliders.speedMph, sliders.launchDeg, sliders.sprayDeg)
+    } else {
+      fireBaseball(sliders.speedMph, sliders.launchDeg, sliders.sprayDeg)
+    }
+  }, [fireBaseball, fireGolf, sliders])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const view = new GameView(canvas)
+    viewRef.current = view
+    const onResize = () => view.resize()
+    window.addEventListener('resize', onResize)
+
+    const tracker = new TrackerClient({
+      onConnection: (isConnected) => {
+        setConnected(isConnected)
+        if (!isConnected) {
+          setCameras('DEMO MODE')
+          setBallLock('PLACE BALL')
+        }
+      },
+      onMessage: (message) => {
+        if (message.type === 'status') {
+          setCameras(message.cameras)
+          setBallLock(message.ball)
+          if (message.ball === 'BALL LOCKED') sounds.lockChime()
+        }
+        if (message.type === 'shot') {
+          if (message.sport === 'baseball' || modeRef.current === 'baseball') {
+            fireBaseball(message.speedMph, message.launchDeg, message.sprayDeg)
+          } else {
+            fireGolf(message.speedMph, message.launchDeg, message.sprayDeg)
+          }
+        }
+      },
+    })
+    tracker.connect()
+    trackerRef.current = tracker
+
+    const params = new URLSearchParams(window.location.search)
+    const capture = params.get('capture')
+    if (capture === 'golf' || capture === 'baseball') {
+      setTitleOpen(false)
+      setDemoOpen(false)
+      if (capture === 'baseball') {
+        setMode('baseball')
+        view.setMode('baseball')
+      }
+      window.setTimeout(() => {
+        if (capture === 'golf') {
+          fireGolf(167, 11.2, 1.4, 'Driver')
+        } else {
+          fireBaseball(109, 29, 1)
+        }
+      }, 1200)
+    }
+
+    return () => {
+      window.removeEventListener('resize', onResize)
+      tracker.disconnect()
+      view.dispose()
+    }
+  }, [fireBaseball, fireGolf])
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('capture')) return
+    viewRef.current?.setMode(mode)
+    trackerRef.current?.setSport(mode)
+    setSliders(defaultSliders(mode))
+    setCallout(null)
+    setBanner('PLACE A BALL DOWN')
+    flyingRef.current = false
+  }, [mode])
+
+  useEffect(() => {
+    sounds.setMuted(muted)
+  }, [muted])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code === 'Space') {
+        event.preventDefault()
+        fireCurrent()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [fireCurrent])
+
+  const cameraLabel = connected ? cameras : 'DEMO MODE'
+  const lockLabel = connected ? ballLock : 'PLACE BALL'
+
+  const golfHud = useMemo(() => golfResult, [golfResult])
+  const baseballHud = useMemo(() => baseballResult, [baseballResult])
+
+  return (
+    <div className="app">
+      <canvas ref={canvasRef} className="stage" />
+
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-kicker">◆</span>
+          <h1>RANGE SHOT</h1>
+          <span className="brand-kicker">◆</span>
+        </div>
+        <div className="mode-switch">
+          <button className={mode === 'golf' ? 'active' : ''} onClick={() => setMode('golf')}>
+            GOLF MODE
+          </button>
+          <button className={mode === 'baseball' ? 'active' : ''} onClick={() => setMode('baseball')}>
+            HOME RUN DERBY
+          </button>
+        </div>
+        <div className="status-pills">
+          <span className="pill">{cameraLabel}</span>
+          <span className={`pill ${lockLabel === 'BALL LOCKED' ? 'good' : ''}`}>{lockLabel}</span>
+          <button className="pill mute" onClick={() => setMuted((v) => !v)}>
+            {muted ? 'MUTED' : 'SOUND ON'}
+          </button>
+        </div>
+      </header>
+
+      <div className="color-row">
+        {(['yellow', 'white', 'calibrate'] as BallColor[]).map((color) => (
+          <button
+            key={color}
+            className={ballColor === color ? 'active' : ''}
+            onClick={() => {
+              setBallColor(color)
+              if (color === 'calibrate') trackerRef.current?.calibrateColor()
+              else trackerRef.current?.setBallColor(color)
+            }}
+          >
+            {color.toUpperCase()}
+          </button>
+        ))}
+        <span className="player-chip">
+          PLAYER {player} · SHOT {shotNumber}
+        </span>
+        <button className="ghost" onClick={() => setPlayer((p) => (p === 1 ? 2 : 1))}>
+          SWAP PLAYER
+        </button>
+      </div>
+
+      {banner && <div className="banner">{banner}</div>}
+      {callout && <div className="callout">{callout}</div>}
+
+      {mode === 'golf' && (
+        <section className="hud golf-hud">
+          <div className="stat">
+            <strong>{golfHud ? golfHud.carryYards.toFixed(0) : '--'}</strong>
+            <span>YDS CARRY</span>
+          </div>
+          <div className="stat">
+            <strong>{golfHud ? golfHud.totalYards.toFixed(0) : '--'}</strong>
+            <span>YDS TOTAL</span>
+          </div>
+          <div className="stat">
+            <strong>{golfHud ? golfHud.ballSpeedMph.toFixed(0) : '--'}</strong>
+            <span>MPH BALL</span>
+          </div>
+          <div className="stat">
+            <strong>{golfHud ? golfHud.launchAngleDeg.toFixed(1) : '--'}</strong>
+            <span>LAUNCH °</span>
+          </div>
+          <div className="stat">
+            <strong>{golfHud ? golfHud.apexFeet.toFixed(0) : '--'}</strong>
+            <span>APEX FT</span>
+          </div>
+          <div className="stat">
+            <strong>{golfHud ? formatOffline(golfHud.offlineYards) : '--'}</strong>
+            <span>OFFLINE</span>
+          </div>
+        </section>
+      )}
+
+      {mode === 'baseball' && (
+        <section className="hud baseball-hud">
+          <div className="stat">
+            <strong>{baseballHud ? baseballHud.exitVelocityMph.toFixed(0) : '--'}</strong>
+            <span>EXIT MPH</span>
+          </div>
+          <div className="stat">
+            <strong>{baseballHud ? baseballHud.launchAngleDeg.toFixed(1) : '--'}</strong>
+            <span>LAUNCH °</span>
+          </div>
+          <div className="stat">
+            <strong>{baseballHud ? baseballHud.sprayAngleDeg.toFixed(1) : '--'}</strong>
+            <span>SPRAY °</span>
+          </div>
+          <div className="stat">
+            <strong>{baseballHud ? baseballHud.projectedDistanceFt.toFixed(0) : '--'}</strong>
+            <span>DIST FT</span>
+          </div>
+          <div className="stat">
+            <strong>{baseballHud ? baseballHud.apexFeet.toFixed(0) : '--'}</strong>
+            <span>APEX FT</span>
+          </div>
+          <div className="stat">
+            <strong>{derby.homeRuns}</strong>
+            <span>HR · {derby.outs}/10 OUTS</span>
+          </div>
+        </section>
+      )}
+
+      {mode === 'golf' && (
+        <div className="club-row">
+          {GOLF_CLUBS.map((item) => (
+            <button key={item} className={club === item ? 'active' : ''} onClick={() => setClub(item)}>
+              {item}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {mode === 'golf' && history.length > 0 && (
+        <table className="history">
+          <thead>
+            <tr>
+              <th>SHOT</th>
+              <th>CLUB</th>
+              <th>CARRY</th>
+              <th>TOTAL</th>
+              <th>MPH</th>
+              <th>OFFLINE</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.map((row) => (
+              <tr key={row.shot}>
+                <td>{row.shot}</td>
+                <td>{row.club}</td>
+                <td>{row.carry.toFixed(0)}</td>
+                <td>{row.total.toFixed(0)}</td>
+                <td>{row.speed.toFixed(0)}</td>
+                <td>{formatOffline(row.spray)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {!new URLSearchParams(window.location.search).get('capture') && <aside className={`demo ${demoOpen ? 'open' : ''}`}>
+        <button className="demo-toggle" onClick={() => setDemoOpen((v) => !v)}>
+          {demoOpen ? 'HIDE DEMO' : 'DEMO PANEL'}
+        </button>
+        {demoOpen && (
+          <div className="demo-body">
+            <h2>SIMULATOR</h2>
+            <p>Space fires the current sliders. Use this when cameras are offline.</p>
+            <div className="preset-grid">
+              {mode === 'golf'
+                ? GOLF_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      onClick={() => {
+                        setClub(preset.club)
+                        fireGolf(preset.speedMph, preset.launchDeg, preset.sprayDeg, preset.club)
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  ))
+                : BASEBALL_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      onClick={() => {
+                        fireBaseball(preset.speedMph, preset.launchDeg, preset.sprayDeg)
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+            </div>
+            <label>
+              Speed {sliders.speedMph.toFixed(0)} mph
+              <input
+                type="range"
+                min={mode === 'golf' ? 60 : 50}
+                max={mode === 'golf' ? 200 : 120}
+                value={sliders.speedMph}
+                onChange={(e) => setSliders({ ...sliders, speedMph: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              Launch {sliders.launchDeg.toFixed(1)}°
+              <input
+                type="range"
+                min={mode === 'golf' ? 4 : 5}
+                max={mode === 'golf' ? 40 : 50}
+                step={0.1}
+                value={sliders.launchDeg}
+                onChange={(e) => setSliders({ ...sliders, launchDeg: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              Spray {sliders.sprayDeg.toFixed(1)}°
+              <input
+                type="range"
+                min={-40}
+                max={40}
+                step={0.1}
+                value={sliders.sprayDeg}
+                onChange={(e) => setSliders({ ...sliders, sprayDeg: Number(e.target.value) })}
+              />
+            </label>
+            <button className="fire" onClick={fireCurrent}>
+              FIRE SHOT
+            </button>
+            {mode === 'baseball' && derby.roundOver && (
+              <button
+                className="fire"
+                onClick={() => {
+                  const fresh = createDerbyState(1)
+                  derbyRef.current = fresh
+                  setDerby(fresh)
+                  setBanner('PLACE A BALL DOWN')
+                  setCallout(null)
+                }}
+              >
+                NEW DERBY ROUND
+              </button>
+            )}
+          </div>
+        )}
+      </aside>}
+
+      {titleOpen && (
+        <div className="title-overlay">
+          <div className="title-card">
+            <p className="eyebrow-skip">INDOOR BAY SIMULATOR</p>
+            <h2>RANGE SHOT</h2>
+            <p>Stylized golf and Home Run Derby for the bay TV. Connect the dual AR0234 tracker or fire demo shots.</p>
+            <div className="title-actions">
+              <button
+                onClick={() => {
+                  setMode('golf')
+                  setTitleOpen(false)
+                }}
+              >
+                GOLF MODE
+              </button>
+              <button
+                onClick={() => {
+                  setMode('baseball')
+                  setTitleOpen(false)
+                }}
+              >
+                HOME RUN DERBY
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
