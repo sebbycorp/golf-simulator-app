@@ -74,7 +74,7 @@ export default function App() {
     flyingRef.current = true
     setGolfResult(result)
     const capture = new URLSearchParams(window.location.search).get('capture')
-    setCallout(capture === 'golf' ? 'CRUSHED!' : null)
+    setCallout(capture === 'golf' ? `CRUSHED · ${result.carryYards.toFixed(0)} YDS` : null)
     setBanner('TRACKING')
     sounds.golfThwack()
     viewRef.current?.play({
@@ -111,7 +111,7 @@ export default function App() {
     flyingRef.current = true
     setBaseballResult(result)
     const capture = new URLSearchParams(window.location.search).get('capture')
-    setCallout(capture === 'baseball' ? 'MOONSHOT!' : null)
+    setCallout(capture === 'baseball' ? `MOONSHOT · ${result.projectedDistanceFt.toFixed(0)} FT` : null)
     setBanner('TRACKING')
     sounds.batCrack()
     viewRef.current?.setScoreboard(
@@ -199,7 +199,7 @@ export default function App() {
         } else {
           fireBaseball(109, 29, 1)
         }
-      }, 500)
+      }, 1200)
     }
 
     return () => {
@@ -210,14 +210,13 @@ export default function App() {
   }, [fireBaseball, fireGolf])
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('capture')) return
     viewRef.current?.setMode(mode)
     trackerRef.current?.setSport(mode)
     setSliders(defaultSliders(mode))
-    if (!new URLSearchParams(window.location.search).get('capture')) {
-      setCallout(null)
-      setBanner('PLACE A BALL DOWN')
-      flyingRef.current = false
-    }
+    setCallout(null)
+    setBanner('PLACE A BALL DOWN')
+    flyingRef.current = false
   }, [mode])
 
   useEffect(() => {
@@ -247,9 +246,9 @@ export default function App() {
 
       <header className="topbar">
         <div className="brand">
-          <span className="brand-kicker">★</span>
+          <span className="brand-kicker">◆</span>
           <h1>RANGE SHOT</h1>
-          <span className="brand-kicker">★</span>
+          <span className="brand-kicker">◆</span>
         </div>
         <div className="mode-switch">
           <button className={mode === 'golf' ? 'active' : ''} onClick={() => setMode('golf')}>
@@ -478,7 +477,7 @@ export default function App() {
           <div className="title-card">
             <p className="eyebrow-skip">INDOOR BAY SIMULATOR</p>
             <h2>RANGE SHOT</h2>
-            <p>Comic-book golf and Home Run Derby for the bay TV. Connect the dual AR0234 tracker or fire demo shots.</p>
+            <p>Stylized golf and Home Run Derby for the bay TV. Connect the dual AR0234 tracker or fire demo shots.</p>
             <div className="title-actions">
               <button
                 onClick={() => {
