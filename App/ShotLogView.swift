@@ -9,7 +9,7 @@ struct ShotLogView: View {
                 .font(.largeTitle.weight(.semibold))
 
             if session.shots.isEmpty {
-                Text("Confirmed shots stay on this phone. Record a swing, confirm the numbers, and it will show up here.")
+                Text("Shots stay on this phone. Hit a ball or tap Demo Shot and the flight will show up here.")
                     .foregroundStyle(Theme.muted)
                 Spacer()
             } else {
@@ -37,7 +37,8 @@ struct ShotLogView: View {
             .foregroundStyle(Theme.action)
 
             Button("Back") {
-                session.screen = .setup
+                session.screen = .ready
+                session.camera.armHandsFree()
             }
             .frame(maxWidth: .infinity)
             .foregroundStyle(Theme.ink)

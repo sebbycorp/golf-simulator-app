@@ -31,21 +31,24 @@ final class FrameGeometryTests: XCTestCase {
 
     func testPortraitEstimateUsesVisualWidth() {
         let transform = FrameGeometry.portraitTransform(bufferWidth: 1920, bufferHeight: 1080)
-        // Ball moving up the portrait frame: buffer x increases after the 90° map.
+        // Visual path left-to-right and rising. Portrait map: visualX = bufferHeight - bufferY, visualY = bufferX.
         let samples = [
-            BallSample(timeSeconds: 0.00, xPixels: 800, yPixels: 900),
-            BallSample(timeSeconds: 0.02, xPixels: 1100, yPixels: 860)
+            BallSample(timeSeconds: 0.00, xPixels: 1400, yPixels: 680),
+            BallSample(timeSeconds: 0.01, xPixels: 1368, yPixels: 640),
+            BallSample(timeSeconds: 0.02, xPixels: 1336, yPixels: 600)
         ]
         let estimate = ShotReader.estimatePortrait(
             samples: samples,
-            cameraDistanceFeet: 10,
+            cameraDistanceFeet: 7,
             bufferWidthPixels: 1920,
             bufferHeightPixels: 1080,
-            transform: transform
+            transform: transform,
+            hitterDirection: .leftToRight
         )
-        guard case let .measured(speed, _) = estimate else {
-            return XCTFail("Expected a measured portrait shot")
+        guard case let .measured(speed, _, launch) = estimate else {
+            return XCTFail("Expected a measured portrait side-view shot")
         }
         XCTAssertGreaterThan(speed, 20)
+        XCTAssertGreaterThan(launch, 0)
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct GolfSimulatorApp: App {
@@ -9,7 +10,10 @@ struct GolfSimulatorApp: App {
             RootView()
                 .environmentObject(session)
                 .preferredColorScheme(.dark)
-                .onAppear { Feedback.prepare() }
+                .onAppear {
+                    Feedback.prepare()
+                    UIApplication.shared.isIdleTimerDisabled = true
+                }
         }
     }
 }

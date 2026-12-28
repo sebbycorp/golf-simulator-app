@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 import GolfCore
+import UIKit
 
 @MainActor
 final class CameraRecorder: NSObject, ObservableObject {
@@ -12,63 +13,79 @@ final class CameraRecorder: NSObject, ObservableObject {
     @Published var statusMessage = "Camera is starting."
     @Published var lastClipURL: URL?
     @Published var handsFreeArmed = false
+    @Published var cameraAvailable = false
+    @Published var lockStatus: BallLockStatus = .searching
+    @Published var lockSnapshot = BallLockSnapshot(status: .searching)
 
     let session = AVCaptureSession()
-    var handsFreeEnabled = false
-    var reticle = CGPoint(x: 0.5, y: 0.72)
+    var reticle = CGPoint(x: 0.5, y: 0.62) {
+        didSet { liveTracker.reticle = reticle }
+    }
+    var hitterDirection: HitterDirection = .leftToRight {
+        didSet { liveTracker.hitterDirection = hitterDirection }
+    }
+    var onShot: ((LiveShotCapture) -> Void)?
 
-    private let movieOutput = AVCaptureMovieFileOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
     private let sampleQueue = DispatchQueue(label: "rangeshot.samples")
-    private var stopContinuation: CheckedContinuation<URL, Error>?
-    private var handsFreeHandler: ((URL) -> Void)?
+    private let liveTracker = LiveBallTracker()
     private var recentRms: [Double] = []
     private var lastImpactAt = Date.distantPast
+    private var finishingShot = false
 
     func prepare() async {
+        #if targetEnvironment(simulator)
+        cameraAvailable = false
+        permissionDenied = false
+        statusMessage = "Simulator bay — Demo Shot flies the course."
+        lockStatus = .searching
+        return
+        #else
         let granted = await requestAccess(for: .video)
         guard granted else {
             permissionDenied = true
-            statusMessage = "Range Shot needs the camera to record your swing."
+            cameraAvailable = false
+            statusMessage = "Range Shot needs the camera to see the ball."
             return
         }
         permissionDenied = false
-        if handsFreeEnabled {
-            let mic = await requestAccess(for: .audio)
-            microphoneDenied = !mic
-        }
+        let mic = await requestAccess(for: .audio)
+        microphoneDenied = !mic
         configureSession()
+        #endif
     }
 
-    func startRecording() throws {
-        guard !movieOutput.isRecording else { return }
-        applyPortrait(movieOutput.connection(with: .video))
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("swing-\(UUID().uuidString).mov")
-        movieOutput.startRecording(to: url, recordingDelegate: self)
-        isRecording = true
-        lastClipURL = nil
-        Feedback.capture()
-    }
-
-    func stopRecording() async throws -> URL {
-        try await withCheckedThrowingContinuation { continuation in
-            stopContinuation = continuation
-            movieOutput.stopRecording()
-        }
-    }
-
-    func armHandsFree(handler: @escaping (URL) -> Void) {
-        handsFreeHandler = handler
+    func armHandsFree() {
+        finishingShot = false
+        liveTracker.reset()
+        liveTracker.reticle = reticle
+        liveTracker.hitterDirection = hitterDirection
         handsFreeArmed = true
+        lockStatus = .searching
         RollingClipWriter.shared.start()
-        statusMessage = "Hands-free bay is listening for a strike."
+        if cameraAvailable {
+            statusMessage = microphoneDenied
+                ? "Watching the ball. Mic is off, so impact uses ball exit."
+                : "Watching the hitting zone."
+        }
     }
 
     func disarmHandsFree() {
         handsFreeArmed = false
         RollingClipWriter.shared.stop()
-        handsFreeHandler = nil
+    }
+
+    func forceCapture() {
+        guard handsFreeArmed, !finishingShot else { return }
+        liveTracker.forceLaunch()
+        statusMessage = "Manual hit — tracking the ball."
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            if self.handsFreeArmed, !self.finishingShot {
+                self.finishShot(self.liveTracker.currentCapture(clipURL: self.lastClipURL))
+            }
+        }
     }
 
     private func requestAccess(for media: AVMediaType) async -> Bool {
@@ -92,22 +109,19 @@ final class CameraRecorder: NSObject, ObservableObject {
               let input = try? AVCaptureDeviceInput(device: device),
               session.canAddInput(input)
         else {
+            cameraAvailable = false
             statusMessage = "The rear camera is unavailable."
             session.commitConfiguration()
             return
         }
         session.addInput(input)
+        cameraAvailable = true
 
-        if handsFreeEnabled, !microphoneDenied,
+        if !microphoneDenied,
            let mic = AVCaptureDevice.default(for: .audio),
            let micInput = try? AVCaptureDeviceInput(device: mic),
            session.canAddInput(micInput) {
             session.addInput(micInput)
-        }
-
-        if session.canAddOutput(movieOutput) {
-            session.addOutput(movieOutput)
-            applyPortrait(movieOutput.connection(with: .video))
         }
 
         videoOutput.alwaysDiscardsLateVideoFrames = true
@@ -115,11 +129,11 @@ final class CameraRecorder: NSObject, ObservableObject {
         videoOutput.setSampleBufferDelegate(self, queue: sampleQueue)
         if session.canAddOutput(videoOutput) {
             session.addOutput(videoOutput)
-            applyPortrait(videoOutput.connection(with: .video))
+            applyCurrentRotation(videoOutput.connection(with: .video))
         }
 
         audioOutput.setSampleBufferDelegate(self, queue: sampleQueue)
-        if handsFreeEnabled, session.canAddOutput(audioOutput) {
+        if !microphoneDenied, session.canAddOutput(audioOutput) {
             session.addOutput(audioOutput)
         }
 
@@ -142,14 +156,10 @@ final class CameraRecorder: NSObject, ObservableObject {
             statusMessage = "The camera could not lock its frame rate."
         }
 
-        if handsFreeEnabled {
-            statusMessage = microphoneDenied
-                ? "Hands-free needs the microphone. Manual record still works."
-                : "Hands-free bay is ready. Recording at \(Int(frameRate)) fps."
-        } else if frameRate >= 239 {
-            statusMessage = "Recording at \(Int(frameRate)) fps."
+        if frameRate >= 239 {
+            statusMessage = "Side camera live at \(Int(frameRate)) fps."
         } else {
-            statusMessage = "High frame rate is unavailable. Recording at \(Int(frameRate)) fps."
+            statusMessage = "High frame rate unavailable. Live at \(Int(frameRate)) fps."
         }
         session.commitConfiguration()
 
@@ -158,10 +168,11 @@ final class CameraRecorder: NSObject, ObservableObject {
         }
     }
 
-    private func applyPortrait(_ connection: AVCaptureConnection?) {
+    private func applyCurrentRotation(_ connection: AVCaptureConnection?) {
         guard let connection else { return }
-        if connection.isVideoRotationAngleSupported(90) {
-            connection.videoRotationAngle = 90
+        let angle = CameraPreview.PreviewView.rotationAngle()
+        if connection.isVideoRotationAngleSupported(angle) {
+            connection.videoRotationAngle = angle
         }
     }
 
@@ -181,23 +192,56 @@ final class CameraRecorder: NSObject, ObservableObject {
             }
         }
         guard let best else { return nil }
-        let capped = min(best.1, 240)
-        return (best.0, capped)
+        return (best.0, min(best.1, 240))
+    }
+
+    fileprivate func handleVideo(_ sampleBuffer: CMSampleBuffer) {
+        RollingClipWriter.shared.appendVideo(sampleBuffer)
+        guard handsFreeArmed, !finishingShot,
+              let buffer = CMSampleBufferGetImageBuffer(sampleBuffer)
+        else { return }
+
+        let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        let transform = currentTransform()
+        let result = liveTracker.process(buffer: buffer, time: time, transform: transform)
+        Task { @MainActor in
+            self.lockSnapshot = result.snapshot
+            self.lockStatus = result.snapshot.status
+            if let capture = result.finished {
+                self.finishShot(capture)
+            }
+        }
     }
 
     fileprivate func handleImpact() {
-        guard handsFreeArmed, Date().timeIntervalSince(lastImpactAt) > 2.2 else { return }
+        guard handsFreeArmed, !finishingShot, Date().timeIntervalSince(lastImpactAt) > 2.2 else { return }
         lastImpactAt = Date()
         Feedback.impact()
-        statusMessage = "Strike heard. Clipping the swing."
+        statusMessage = "Strike heard. Tracking the ball."
+        liveTracker.forceLaunch()
         RollingClipWriter.shared.captureAroundImpact { [weak self] url in
             Task { @MainActor in
-                guard let self, let url else { return }
-                self.handsFreeArmed = false
+                guard let self else { return }
                 self.lastClipURL = url
-                self.handsFreeHandler?(url)
             }
         }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            if self.handsFreeArmed, !self.finishingShot {
+                self.finishShot(self.liveTracker.currentCapture(clipURL: self.lastClipURL))
+            }
+        }
+    }
+
+    private func finishShot(_ capture: LiveShotCapture) {
+        guard handsFreeArmed, !finishingShot else { return }
+        finishingShot = true
+        handsFreeArmed = false
+        var delivered = capture
+        if delivered.clipURL == nil {
+            delivered.clipURL = lastClipURL
+        }
+        onShot?(delivered)
     }
 
     fileprivate func handleAudio(rms: Double) {
@@ -209,25 +253,13 @@ final class CameraRecorder: NSObject, ObservableObject {
             }
         }
     }
-}
 
-extension CameraRecorder: AVCaptureFileOutputRecordingDelegate {
-    nonisolated func fileOutput(
-        _ output: AVCaptureFileOutput,
-        didFinishRecordingTo outputFileURL: URL,
-        from connections: [AVCaptureConnection],
-        error: Error?
-    ) {
-        Task { @MainActor in
-            isRecording = false
-            if let error {
-                stopContinuation?.resume(throwing: error)
-            } else {
-                lastClipURL = outputFileURL
-                stopContinuation?.resume(returning: outputFileURL)
-            }
-            stopContinuation = nil
+    private func currentTransform() -> VideoTransform {
+        let angle = CameraPreview.PreviewView.rotationAngle()
+        if angle == 90 || angle == 270 {
+            return FrameGeometry.portraitTransform(bufferWidth: 1920, bufferHeight: 1080)
         }
+        return .identity
     }
 }
 
@@ -238,7 +270,9 @@ extension CameraRecorder: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptur
         from connection: AVCaptureConnection
     ) {
         if output is AVCaptureVideoDataOutput {
-            RollingClipWriter.shared.appendVideo(sampleBuffer)
+            Task { @MainActor in
+                self.handleVideo(sampleBuffer)
+            }
         } else if output is AVCaptureAudioDataOutput {
             RollingClipWriter.shared.appendAudio(sampleBuffer)
             if let rms = Self.rms(from: sampleBuffer) {
@@ -479,4 +513,3 @@ final class RollingClipWriter: @unchecked Sendable {
         }
     }
 }
-

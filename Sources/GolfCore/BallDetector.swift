@@ -105,6 +105,22 @@ public enum BallDetector {
         return growBlob(aroundX: bestX, y: bestY, in: current)
     }
 
+    /// Find a bright compact ball sitting still inside the target ring.
+    public static func lock(
+        current: GrayFrame,
+        seedX: Double,
+        seedY: Double,
+        searchRadius: Double
+    ) -> DetectedBlob? {
+        detect(
+            current: current,
+            previous: nil,
+            seedX: seedX,
+            seedY: seedY,
+            searchRadius: searchRadius
+        )
+    }
+
     private static func growBlob(aroundX seedX: Int, y seedY: Int, in frame: GrayFrame) -> DetectedBlob? {
         var sumX = 0.0
         var sumY = 0.0

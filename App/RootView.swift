@@ -7,14 +7,14 @@ struct RootView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             switch session.screen {
-            case .setup:
-                SetupView()
-            case .record:
-                RecordView()
-            case .review:
-                ReviewView()
+            case .ready:
+                ReadyView()
+            case .reading:
+                readingScreen
             case .result:
                 CourseView()
+            case .adjust:
+                ReviewView()
             case .log:
                 ShotLogView()
             case .stats:
@@ -24,5 +24,21 @@ struct RootView: View {
             }
         }
         .foregroundStyle(Theme.ink)
+        .task {
+            await session.startSession()
+        }
+        .onDisappear {
+            session.stopSession()
+        }
+    }
+
+    private var readingScreen: some View {
+        VStack(spacing: 18) {
+            ComicBadge(text: "READING THE SHOT")
+            Text(session.analysisMessage.isEmpty ? "Ball speed and launch coming up." : session.analysisMessage)
+                .font(.title2.weight(.bold))
+                .multilineTextAlignment(.center)
+        }
+        .padding(32)
     }
 }

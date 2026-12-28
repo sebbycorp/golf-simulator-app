@@ -4,7 +4,7 @@ import XCTest
 final class ReviewDraftTests: XCTestCase {
     func testEditedSpeedIsTheConfirmedValue() {
         var draft = ReviewDraft(
-            estimate: .measured(ballSpeedMph: 120, startDirectionDegrees: 2),
+            estimate: .measured(ballSpeedMph: 120, startDirectionDegrees: 2, launchAngleDegrees: 18),
             cameraDistanceFeet: 10
         )
         draft.ballSpeedMph = 133
@@ -38,9 +38,11 @@ final class ReviewDraftTests: XCTestCase {
         XCTAssertTrue(draft.isOutsideNormalShot)
     }
 
-    func testFailedEstimateNeedsManualNumbers() {
-        let draft = ReviewDraft(estimate: .failed, cameraDistanceFeet: 10)
+    func testFailedEstimateFallsBackToClubNumbers() {
+        let draft = ReviewDraft(estimate: .failed, cameraDistanceFeet: 7)
         XCTAssertTrue(draft.estimateFailed)
-        XCTAssertNil(draft.ballSpeedMph)
+        XCTAssertEqual(draft.ballSpeedMph, Club.iron7.typicalBallSpeedMph)
+        XCTAssertEqual(draft.startDirectionDegrees, 0)
+        XCTAssertTrue(draft.canConfirm)
     }
 }
