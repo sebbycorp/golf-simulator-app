@@ -47,6 +47,9 @@ final class SessionModel: ObservableObject {
     @Published var autoReadyProgress = 0.0
     @Published var demoShotIndex = 0
     @Published var flightNonce = 0
+    @Published var shotSession = ShotSession()
+    @Published var ballColorMode: BallColorMode = .yellow
+    @Published var calibrationMessage = ""
 
     let camera = CameraRecorder()
     let autoReadySeconds = 5.0
@@ -71,9 +74,15 @@ final class SessionModel: ObservableObject {
         Feedback.prepare()
         camera.reticle = reticle
         camera.hitterDirection = hitterDirection
+        camera.colorMode = ballColorMode
         camera.onShot = { [weak self] capture in
             Task { @MainActor in
                 await self?.ingestLiveShot(capture)
+            }
+        }
+        camera.onNewBallReady = { [weak self] in
+            Task { @MainActor in
+                self?.handleNewBallReady()
             }
         }
         await camera.prepare()
@@ -91,6 +100,7 @@ final class SessionModel: ObservableObject {
         usedEstimate = false
         let input = DemoShot.input(club: selectedClub, shotIndex: demoShotIndex)
         demoShotIndex += 1
+        shotSession.shotFired()
         fly(input: input, clipURL: nil, samples: [], estimated: false)
     }
 
@@ -153,6 +163,7 @@ final class SessionModel: ObservableObject {
             club: selectedClub
         )
         analysisMessage = ""
+        shotSession.shotFired()
         fly(input: input, clipURL: capture.clipURL, samples: trackedSamples, estimated: usedEstimate)
     }
 
@@ -233,8 +244,53 @@ final class SessionModel: ObservableObject {
     }
 
     func flightLanded() {
+        shotSession.shotLanded()
+        camera.watchForNewBall()
         guard screen == .result, autoReadyEnabled, !holdResult else { return }
         startAutoReadyCountdown()
+    }
+
+    func markBallReady() {
+        guard shotSession.phase != .ready else { return }
+        shotSession.ballBecameReady()
+        Feedback.ballReady()
+    }
+
+    func handleNewBallReady() {
+        autoReadyTask?.cancel()
+        autoReadyProgress = 0
+        holdResult = false
+        shotSession.newBallPlaced()
+        Feedback.ballReady()
+        result = nil
+        draft = nil
+        clipURL = nil
+        trackedSamples = []
+        usedEstimate = false
+        showTopDown = false
+        if playMode == .closestToPin, closestRound.isComplete {
+            screen = .closestToPin
+            return
+        }
+        screen = .ready
+        camera.resumeArmedAfterNewBall()
+    }
+
+    func setBallColorMode(_ mode: BallColorMode) {
+        ballColorMode = mode
+        camera.colorMode = mode
+        if mode == .calibrate {
+            calibrateBall()
+        }
+    }
+
+    func calibrateBall() {
+        if camera.calibrateBall() {
+            ballColorMode = .calibrate
+            calibrationMessage = "Ball calibrated."
+        } else {
+            calibrationMessage = "Place the ball in the ring, then tap Calibrate."
+        }
     }
 
     func holdOnResult() {
@@ -275,7 +331,11 @@ final class SessionModel: ObservableObject {
         screen = .ready
         camera.reticle = reticle
         camera.hitterDirection = hitterDirection
+        camera.colorMode = ballColorMode
         camera.armHandsFree()
+        if shotSession.phase == .placeNewBall || shotSession.phase == .inFlight {
+            shotSession.prepareNextShotSlot()
+        }
     }
 
     func refreshLog() {

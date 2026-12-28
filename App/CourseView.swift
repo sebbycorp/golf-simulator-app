@@ -24,6 +24,7 @@ struct CourseView: View {
 
                 VStack(spacing: 12) {
                     HStack {
+                        ComicBadge(text: session.shotSession.counterBadge, fill: Theme.comicPaper)
                         if session.usedEstimate {
                             ComicBadge(text: "ESTIMATED", fill: Theme.comicPaper)
                         }
@@ -31,6 +32,10 @@ struct CourseView: View {
                         if showCallout {
                             ComicBadge(text: session.lastCallout.isEmpty ? ShotCallout.banner(result: result) : session.lastCallout)
                         }
+                    }
+
+                    if session.shotSession.phase == .placeNewBall {
+                        ComicBadge(text: "PLACE A NEW BALL DOWN", fill: Theme.comicGold)
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 12)

@@ -16,6 +16,7 @@ final class CameraRecorder: NSObject, ObservableObject {
     @Published var cameraAvailable = false
     @Published var lockStatus: BallLockStatus = .searching
     @Published var lockSnapshot = BallLockSnapshot(status: .searching)
+    @Published var watchingForNewBall = false
 
     let session = AVCaptureSession()
     var reticle = CGPoint(x: 0.5, y: 0.62) {
@@ -24,7 +25,14 @@ final class CameraRecorder: NSObject, ObservableObject {
     var hitterDirection: HitterDirection = .leftToRight {
         didSet { liveTracker.hitterDirection = hitterDirection }
     }
+    var colorMode: BallColorMode = .yellow {
+        didSet { liveTracker.colorMode = colorMode }
+    }
+    var signature: BallSignature? {
+        didSet { liveTracker.signature = signature }
+    }
     var onShot: ((LiveShotCapture) -> Void)?
+    var onNewBallReady: (() -> Void)?
 
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
@@ -61,7 +69,10 @@ final class CameraRecorder: NSObject, ObservableObject {
         liveTracker.reset()
         liveTracker.reticle = reticle
         liveTracker.hitterDirection = hitterDirection
+        liveTracker.colorMode = colorMode
+        liveTracker.signature = signature
         handsFreeArmed = true
+        watchingForNewBall = false
         lockStatus = .searching
         RollingClipWriter.shared.start()
         if cameraAvailable {
@@ -73,7 +84,40 @@ final class CameraRecorder: NSObject, ObservableObject {
 
     func disarmHandsFree() {
         handsFreeArmed = false
+        watchingForNewBall = false
         RollingClipWriter.shared.stop()
+    }
+
+    func resumeArmedAfterNewBall() {
+        finishingShot = false
+        watchingForNewBall = false
+        handsFreeArmed = true
+        lockStatus = .ready
+        statusMessage = "Ball Ready — Swing!"
+        RollingClipWriter.shared.start()
+    }
+
+    func watchForNewBall() {
+        finishingShot = false
+        handsFreeArmed = false
+        watchingForNewBall = true
+        liveTracker.beginPostShot()
+        liveTracker.reticle = reticle
+        liveTracker.hitterDirection = hitterDirection
+        liveTracker.colorMode = colorMode
+        liveTracker.signature = signature
+        lockStatus = .searching
+        RollingClipWriter.shared.start()
+        statusMessage = "PLACE A NEW BALL DOWN"
+    }
+
+    @discardableResult
+    func calibrateBall() -> Bool {
+        guard let sampled = liveTracker.calibrateFromLastFrame() else { return false }
+        signature = sampled
+        colorMode = .calibrate
+        statusMessage = "Ball calibrated."
+        return true
     }
 
     func forceCapture() {
@@ -197,7 +241,7 @@ final class CameraRecorder: NSObject, ObservableObject {
 
     fileprivate func handleVideo(_ sampleBuffer: CMSampleBuffer) {
         RollingClipWriter.shared.appendVideo(sampleBuffer)
-        guard handsFreeArmed, !finishingShot,
+        guard (handsFreeArmed || watchingForNewBall), !finishingShot,
               let buffer = CMSampleBufferGetImageBuffer(sampleBuffer)
         else { return }
 
@@ -207,6 +251,11 @@ final class CameraRecorder: NSObject, ObservableObject {
         Task { @MainActor in
             self.lockSnapshot = result.snapshot
             self.lockStatus = result.snapshot.status
+            if self.watchingForNewBall, result.snapshot.newBallReady {
+                self.watchingForNewBall = false
+                self.handsFreeArmed = true
+                self.onNewBallReady?()
+            }
             if let capture = result.finished {
                 self.finishShot(capture)
             }
@@ -237,6 +286,7 @@ final class CameraRecorder: NSObject, ObservableObject {
         guard handsFreeArmed, !finishingShot else { return }
         finishingShot = true
         handsFreeArmed = false
+        watchingForNewBall = false
         var delivered = capture
         if delivered.clipURL == nil {
             delivered.clipURL = lastClipURL

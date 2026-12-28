@@ -1,3 +1,4 @@
+import GolfCore
 import SwiftUI
 import UIKit
 
@@ -24,6 +25,14 @@ struct ReadyView: View {
         }
         .onChange(of: session.hitterDirection) { _, direction in
             session.camera.hitterDirection = direction
+        }
+        .onChange(of: session.ballColorMode) { _, mode in
+            session.camera.colorMode = mode
+        }
+        .onChange(of: session.camera.lockStatus) { _, status in
+            if status == .ready {
+                session.markBallReady()
+            }
         }
     }
 
@@ -64,6 +73,9 @@ struct ReadyView: View {
                         .font(.system(size: 28, weight: .black, design: .rounded))
                         .foregroundStyle(Theme.comicGold)
                         .shadow(color: Theme.comicInk, radius: 0, x: 2, y: 2)
+                    Text(session.shotSession.counterBadge)
+                        .font(.system(size: 20, weight: .black, design: .rounded))
+                        .foregroundStyle(Theme.comicPaper)
                     Text("Side camera  ·  \(Int(session.cameraDistanceFeet)) ft")
                         .font(.headline.weight(.bold))
                         .foregroundStyle(.white)
@@ -79,6 +91,14 @@ struct ReadyView: View {
             }
 
             ClubPicker(club: $session.selectedClub)
+
+            colorModeRow
+
+            if !session.calibrationMessage.isEmpty {
+                Text(session.calibrationMessage)
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Theme.comicGold)
+            }
 
             HStack(spacing: 10) {
                 directionChip
@@ -136,14 +156,32 @@ struct ReadyView: View {
     }
 
     private var lockPill: some View {
-        Text(session.camera.lockStatus.pillText)
+        Text(session.camera.lockStatus == .ready ? session.shotSession.prompt : session.camera.lockStatus.pillText)
             .font(.system(size: 18, weight: .black, design: .rounded))
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(session.camera.lockStatus == .ready ? Theme.comicGold : Color.black.opacity(0.62), in: Capsule())
             .overlay(Capsule().stroke(Theme.comicInk, lineWidth: 3))
             .foregroundStyle(session.camera.lockStatus == .ready ? Theme.comicInk : .white)
-            .accessibilityLabel(session.camera.lockStatus.pillText)
+            .accessibilityLabel(session.camera.lockStatus == .ready ? session.shotSession.prompt : session.camera.lockStatus.pillText)
+    }
+
+    private var colorModeRow: some View {
+        HStack(spacing: 8) {
+            ForEach(BallColorMode.allCases) { mode in
+                Button {
+                    session.setBallColorMode(mode)
+                } label: {
+                    Text(mode.displayName.uppercased())
+                        .font(.system(size: 14, weight: .black, design: .rounded))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(session.ballColorMode == mode ? Theme.comicGold : Theme.panel.opacity(0.92), in: Capsule())
+                        .overlay(Capsule().stroke(Theme.comicInk, lineWidth: 2))
+                        .foregroundStyle(session.ballColorMode == mode ? Theme.comicInk : Theme.comicPaper)
+                }
+            }
+        }
     }
 
     private var directionChip: some View {
