@@ -33,12 +33,13 @@ struct CourseView: View {
                             ComicBadge(text: session.lastCallout.isEmpty ? ShotCallout.banner(result: result) : session.lastCallout)
                         }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
 
                     if session.shotSession.phase == .placeNewBall {
                         ComicBadge(text: "PLACE A NEW BALL DOWN", fill: Theme.comicGold)
+                            .padding(.horizontal, 16)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
 
                     Spacer()
 
