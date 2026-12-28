@@ -18,9 +18,9 @@ struct ShotLogView: View {
                         session.open(shot)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(Int(shot.carryYards.rounded())) yards · \(shot.surface.rawValue)")
+                            Text("\(shot.club.displayName) · \(Int(shot.carryYards.rounded())) carry · \(Int(shot.totalYards.rounded())) total")
                                 .foregroundStyle(Theme.ink)
-                            Text("\(Int(shot.ballSpeedMph.rounded())) mph")
+                            Text("\(Int(shot.ballSpeedMph.rounded())) mph · \(shot.surface.rawValue)")
                                 .font(.footnote)
                                 .foregroundStyle(Theme.muted)
                         }
@@ -30,11 +30,17 @@ struct ShotLogView: View {
                 .scrollContentBackground(.hidden)
             }
 
+            Button("Dispersion") {
+                session.screen = .stats
+            }
+            .frame(maxWidth: .infinity)
+            .foregroundStyle(Theme.action)
+
             Button("Back") {
                 session.screen = .setup
             }
             .frame(maxWidth: .infinity)
-            .foregroundStyle(Theme.action)
+            .foregroundStyle(Theme.ink)
         }
         .padding(24)
         .onAppear { session.refreshLog() }

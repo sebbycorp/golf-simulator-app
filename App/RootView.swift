@@ -17,6 +17,10 @@ struct RootView: View {
                 CourseView()
             case .log:
                 ShotLogView()
+            case .stats:
+                DispersionView()
+            case .closestToPin:
+                ClosestToPinView()
             }
         }
         .foregroundStyle(Theme.ink)

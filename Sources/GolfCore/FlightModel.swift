@@ -19,10 +19,17 @@ public enum FlightModel {
         let radius = 0.02134
         let area = Double.pi * radius * radius
         let rho = 1.225
-        let spin = backspinRpm * 2 * Double.pi / 60
+        let spin = max(input.spinRpm, 0) * 2 * Double.pi / 60
         let g = 9.80665
 
         var steps = 0
+        var time = 0.0
+        var apexMeters = 0.0
+        var trajectory: [TrajectoryPoint] = [
+            TrajectoryPoint(timeSeconds: 0, carryYards: 0, heightYards: 0, lateralYards: 0)
+        ]
+        var landingSpeed = 0.0
+
         while steps < 20_000 {
             steps += 1
             let v = max(sqrt(vx * vx + vy * vy + vz * vz), 0.001)
@@ -39,11 +46,34 @@ public enum FlightModel {
             x += vx * dt
             y += vy * dt
             z += vz * dt
+            time += dt
+            apexMeters = max(apexMeters, y)
+
+            if steps % 4 == 0 {
+                trajectory.append(
+                    TrajectoryPoint(
+                        timeSeconds: time,
+                        carryYards: max(x, 0) / 0.9144,
+                        heightYards: max(y, 0) / 0.9144,
+                        lateralYards: z / 0.9144
+                    )
+                )
+            }
 
             if y <= 0, steps > 1 {
                 let fraction = previousY / max(previousY - y, 0.0001)
                 x -= vx * dt * (1 - fraction)
                 z -= vz * dt * (1 - fraction)
+                y = 0
+                landingSpeed = hypot(vx, vz)
+                trajectory.append(
+                    TrajectoryPoint(
+                        timeSeconds: time,
+                        carryYards: max(x, 0) / 0.9144,
+                        heightYards: 0,
+                        lateralYards: z / 0.9144
+                    )
+                )
                 break
             }
         }
@@ -51,13 +81,29 @@ public enum FlightModel {
         let carryYards = max(x, 0) / 0.9144
         let lateralYards = z / 0.9144
         let surface = LandingMap.surface(carryYards: carryYards, lateralYards: lateralYards)
-        let display = LandingMap.displayPoint(carryYards: carryYards, lateralYards: lateralYards)
+        let roll = RollModel.rollYards(
+            horizontalSpeedMps: landingSpeed,
+            club: input.club,
+            surface: surface
+        )
+        let rolled = RollModel.rolloutPoint(
+            carryYards: carryYards,
+            lateralYards: lateralYards,
+            rollYards: roll
+        )
+        let display = LandingMap.displayPoint(carryYards: rolled.carry, lateralYards: rolled.lateral)
         return FlightResult(
             carryYards: carryYards,
             lateralYards: lateralYards,
             surface: surface,
             displayCarryYards: display.carry,
-            displayLateralYards: display.lateral
+            displayLateralYards: display.lateral,
+            apexYards: apexMeters / 0.9144,
+            rollYards: roll,
+            totalYards: carryYards + roll,
+            totalLateralYards: rolled.lateral,
+            trajectory: trajectory,
+            club: input.club
         )
     }
 }

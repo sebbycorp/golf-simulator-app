@@ -34,4 +34,34 @@ public enum ShotReader {
         let direction = atan2(dx, max(dy, 0.0001)) * 180 / .pi
         return .measured(ballSpeedMph: mph, startDirectionDegrees: direction)
     }
+
+    /// Estimate from samples that have already been mapped into the upright portrait frame.
+    public static func estimatePortrait(
+        samples: [BallSample],
+        cameraDistanceFeet: Double,
+        bufferWidthPixels: Double,
+        bufferHeightPixels: Double,
+        transform: VideoTransform
+    ) -> ShotEstimate {
+        let visual = FrameGeometry.visualSize(
+            bufferWidth: bufferWidthPixels,
+            bufferHeight: bufferHeightPixels,
+            transform: transform
+        )
+        let oriented = samples.map { sample -> BallSample in
+            let point = FrameGeometry.visualPoint(
+                x: sample.xPixels,
+                y: sample.yPixels,
+                bufferWidth: bufferWidthPixels,
+                bufferHeight: bufferHeightPixels,
+                transform: transform
+            )
+            return BallSample(timeSeconds: sample.timeSeconds, xPixels: point.x, yPixels: point.y)
+        }
+        return estimate(
+            samples: oriented,
+            cameraDistanceFeet: cameraDistanceFeet,
+            frameWidthPixels: visual.width
+        )
+    }
 }

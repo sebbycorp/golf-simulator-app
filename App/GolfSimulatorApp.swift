@@ -9,6 +9,7 @@ struct GolfSimulatorApp: App {
             RootView()
                 .environmentObject(session)
                 .preferredColorScheme(.dark)
+                .onAppear { Feedback.prepare() }
         }
     }
 }
