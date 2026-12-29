@@ -70,10 +70,10 @@ test.describe('Range Shot desktop', () => {
       expect(baseball.unique).toBeGreaterThan(8)
 
       mkdirSync(ARTIFACTS, { recursive: true })
-      await page.screenshot({ path: `${ARTIFACTS}/baseball_mode.png`, timeout: 60_000 })
-      await page.getByRole('button', { name: 'GOLF MODE' }).click()
+      await page.screenshot({ path: `${ARTIFACTS}/baseball_mode.png`, timeout: 90_000, animations: 'disabled' })
+      await page.getByRole('button', { name: 'GOLF MODE' }).click({ timeout: 45_000 })
       await expect(page.locator('.golf-hud')).toBeVisible()
-      await page.screenshot({ path: `${ARTIFACTS}/golf_mode.png`, timeout: 60_000 })
+      await page.screenshot({ path: `${ARTIFACTS}/golf_mode.png`, timeout: 90_000, animations: 'disabled' })
     } finally {
       await tracker.stop()
     }

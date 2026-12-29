@@ -129,14 +129,14 @@ export function shadowed(mesh: THREE.Mesh, cast = true, receive = true): THREE.M
 export function addLights(scene: THREE.Scene, twilight = false): THREE.DirectionalLight {
   scene.add(new THREE.HemisphereLight(
     twilight ? 0x8aa4ff : 0x9fd4ff,
-    twilight ? 0x2a2418 : 0x3d6a32,
-    twilight ? 0.55 : 0.62,
+    twilight ? 0x2a2418 : 0x6aaa48,
+    twilight ? 0.95 : 0.95,
   ))
-  scene.add(new THREE.AmbientLight(twilight ? 0xffc8a0 : 0xffe6c4, twilight ? 0.16 : 0.18))
-  const sun = new THREE.DirectionalLight(twilight ? 0xffb070 : 0xffd09a, twilight ? 2.4 : 3.4)
+  scene.add(new THREE.AmbientLight(twilight ? 0xfff1d2 : 0xfff1d2, twilight ? 0.38 : 0.42))
+  const sun = new THREE.DirectionalLight(twilight ? 0xfff0c8 : 0xffe2a8, twilight ? 3.1 : 3.8)
   sun.position.set(twilight ? 48 : -46, twilight ? 58 : 72, twilight ? -28 : -22)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.set(1024, 1024)
   sun.shadow.camera.near = 8
   sun.shadow.camera.far = twilight ? 280 : 360
   sun.shadow.camera.left = twilight ? -100 : -80

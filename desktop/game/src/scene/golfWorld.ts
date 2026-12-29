@@ -1,20 +1,18 @@
 import * as THREE from 'three'
 import { dressGolf } from './dressScenery'
+import { makeAwning, makeBlobTree, makeClubhouseSign, makePatio, makeTallGrass, placeCliff, tickTallGrass, type GrassPatch } from './fortniteLook'
 import { PIN_YARDS } from '../physics/golf'
 import { yardsToMeters } from '../physics/units'
 import {
   addLights,
   glow,
-  makeGrassField,
   makeReed,
   makeRock,
   makeWaterMaterial,
   shadowed,
   solid,
   surface,
-  tickGrass,
   yardSign,
-  type GrassField,
 } from './pbr'
 
 export interface GolfWorld {
@@ -26,7 +24,7 @@ export interface GolfWorld {
   water: THREE.Mesh
   ripples: THREE.Mesh[]
   rings: THREE.Mesh[]
-  grass: GrassField
+  grass: GrassPatch
 }
 
 export function golfHeight(x: number, z: number): number {
@@ -110,7 +108,7 @@ function makeFairwayStrip(): THREE.Mesh {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  return shadowed(new THREE.Mesh(geometry, surface('grass', 10, { color: 0xb7e08a })), false, true)
+  return shadowed(new THREE.Mesh(geometry, surface('grass', 10, { color: 0xd8f56a })), false, true)
 }
 
 function makeCartPath(): THREE.Mesh {
@@ -150,7 +148,7 @@ function pondShape(): THREE.Shape {
 
 export function buildGolfWorld(): GolfWorld {
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(0xf6d7b0, 380, 980)
+  scene.fog = new THREE.Fog(0xc8e7ff, 280, 820)
   addLights(scene)
 
   const terrainGeo = new THREE.PlaneGeometry(260, 360, 128, 160)
@@ -163,7 +161,7 @@ export function buildGolfWorld(): GolfWorld {
     uv.setXY(i, x / 18, (y + 140) / 18)
   }
   terrainGeo.computeVertexNormals()
-  const rough = shadowed(new THREE.Mesh(terrainGeo, surface('rough', 18, { color: 0x8fbf78 })), false, true)
+  const rough = shadowed(new THREE.Mesh(terrainGeo, surface('rough', 18, { color: 0xc6ea62 })), false, true)
   rough.rotation.x = -Math.PI / 2
   rough.position.set(0, 0, 140)
   scene.add(rough)
@@ -173,10 +171,10 @@ export function buildGolfWorld(): GolfWorld {
 
 
   const teeY = golfHeight(0, 0)
-  const tee = shadowed(new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.42, 7.2), surface('grass', 2, { color: 0xb7e08a })))
+  const tee = shadowed(new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.42, 7.2), surface('grass', 2, { color: 0xd4f56a })))
   tee.position.set(0, teeY + 0.22, 0)
   scene.add(tee)
-  const teeDeck = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.12, 5.4), surface('grass', 1.6, { color: 0xc8ee96 })))
+  const teeDeck = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.12, 5.4), surface('grass', 1.6, { color: 0xe4ff86 })))
   teeDeck.position.set(0, teeY + 0.46, 0.1)
   scene.add(teeDeck)
   const markers: Array<[number, number]> = [
@@ -285,8 +283,18 @@ export function buildGolfWorld(): GolfWorld {
   }
 
   dressGolf(scene)
+  dressFortniteGolf(scene)
   const clouds: THREE.Group[] = []
-  const grass = makeGrassField(1, () => ({ x: 0, y: -20, z: 0, scale: 0.01, yaw: 0 }))
+  const grass = makeTallGrass(2600, (i) => {
+    const near = i < 1800
+    const z = near ? -6 + (i % 90) * 0.34 : 16 + ((i * 7) % 160) * 0.85
+    const span = near ? 42 : 32
+    let x = fairwayCenter(Math.max(z, 0)) + (((i * 17) % (span * 10)) / 10) - span / 2
+    if (z < 3 && Math.abs(x) < 4.2) x += x < 0 ? -4.6 : 4.6
+    const bank = Math.abs(x) > 12 ? 1.2 : 1.0
+    return { x, y: golfHeight(x, z), z, scale: bank + (i % 5) * 0.08, yaw: i * 1.1 }
+  })
+  scene.add(grass.mesh)
 
   const flag = new THREE.Group()
   const pole = shadowed(new THREE.Mesh(
@@ -345,5 +353,63 @@ export function animateGolfWorld(world: GolfWorld, time: number): void {
     const pulse = 1 + Math.sin(time * 2.6 + i) * 0.05
     ring.scale.setScalar(pulse)
   })
-  tickGrass(world.grass.material, time)
+  tickTallGrass(world.grass, time)
+}
+
+function dressFortniteGolf(scene: THREE.Scene): void {
+  for (let i = 0; i < 28; i += 1) {
+    const z = 8 + i * 9
+    const side = i % 2 === 0 ? -1 : 1
+    const x = fairwayCenter(z) + side * (18 + (i % 4) * 2.4)
+    const tree = makeBlobTree(11 + (i % 5), i % 3 === 0)
+    tree.position.set(x, golfHeight(x, z), z)
+    scene.add(tree)
+  }
+  const nearTrees: Array<[number, number, number, boolean]> = [
+    [-16, 6, 14, false],
+    [17, 8, 13, true],
+    [-20, 16, 15, false],
+    [21, 18, 12, true],
+  ]
+  for (const [x, z, height, pine] of nearTrees) {
+    const tree = makeBlobTree(height, pine)
+    tree.position.set(x, golfHeight(x, z), z)
+    scene.add(tree)
+  }
+  for (let i = 0; i < 7; i += 1) {
+    const hill = new THREE.Mesh(
+      new THREE.SphereGeometry(28 + (i % 3) * 8, 16, 12),
+      new THREE.MeshLambertMaterial({ color: i % 2 === 0 ? 0x6fbf45 : 0x8fd15a }),
+    )
+    const x = -90 + i * 30
+    hill.scale.y = 0.38
+    hill.position.set(x, 2, 210 + (i % 3) * 12)
+    scene.add(hill)
+  }
+  const cliffs: Array<[number, number, number]> = [
+    [-28, 4, 20],
+    [30, 8, 18],
+    [-34, 22, 22],
+    [36, 28, 19],
+    [-32, 48, 24],
+    [38, 56, 21],
+  ]
+  for (const [x, z, height] of cliffs) {
+    scene.add(placeCliff(x, golfHeight(x, z) - 1.5, z, height, x < 0 ? 0.5 : -0.4))
+    const cap = makeBlobTree(8, false)
+    cap.position.set(x * 0.92, golfHeight(x, z) + height * 0.42, z)
+    scene.add(cap)
+  }
+  const clubX = fairwayCenter(62) + 26
+  const clubY = golfHeight(clubX, 56)
+  const sign = makeClubhouseSign()
+  sign.scale.setScalar(2.4)
+  sign.position.set(clubX - 4, clubY + 14.2, 54)
+  scene.add(sign)
+  const awning = makeAwning(10)
+  awning.position.set(clubX - 2, clubY + 4.6, 51.2)
+  scene.add(awning)
+  const patio = makePatio(9)
+  patio.position.set(clubX - 1, clubY, 50)
+  scene.add(patio)
 }

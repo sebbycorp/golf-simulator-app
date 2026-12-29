@@ -5,7 +5,8 @@ All files below are CC0 / public domain. They are committed for the desktop Rang
 | File | Author | Source | License |
 | --- | --- | --- | --- |
 | `hdri/golf_afternoon_2k.hdr` | Greg Zaal, Jarod Guest | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 |
-| `hdri/derby_dusk_2k.hdr` | Greg Zaal, Dimitrios Savva, Jarod Guest | https://polyhaven.com/a/belfast_sunset_puresky | CC0 |
+| `hdri/sunny_clouds_2k.hdr` | Greg Zaal | https://polyhaven.com/a/kloofendal_48d_partly_cloudy | CC0 |
+| `hdri/derby_dusk_2k.hdr` | Dimitrios Savva, Jarod Guest | https://polyhaven.com/a/rosendal_park_sunset_puresky | CC0 |
 | `textures/grass001/*` | ambientCG | https://ambientcg.com/view?id=Grass001 | CC0 |
 | `textures/leafy_grass/*` | Poly Haven | https://polyhaven.com/a/leafy_grass | CC0 |
 | `textures/sparse_grass/*` | Poly Haven | https://polyhaven.com/a/sparse_grass | CC0 |
@@ -21,6 +22,8 @@ All files below are CC0 / public domain. They are committed for the desktop Rang
 | `models/suburban/*.glb` | Kenney | https://kenney.nl/assets/city-kit-suburban | CC0 |
 | `models/commercial/*.glb` | Kenney | https://kenney.nl/assets/city-kit-commercial | CC0 |
 | `models/furniture/bench.obj` | Kenney | https://kenney.nl/assets/furniture-kit | CC0 |
+| `models/furniture/chair.obj` | Kenney | https://kenney.nl/assets/furniture-kit | CC0 |
+| `models/arena/*.glb` | Kenney | https://kenney.nl/assets/mini-arena | CC0 |
 | `models/furniture/bench.mtl` | Kenney | https://kenney.nl/assets/furniture-kit | CC0 |
 | `models/*/Textures/colormap.png` | Kenney | matching Kenney kit pages above | CC0 |
 | `models/cars/kart-oobi.glb` | Kenney | https://kenney.nl/assets/car-kit | CC0 |
@@ -35,3 +38,4 @@ Pack zips were downloaded from the OpenGameArt mirrors of the same CC0 releases:
 - https://opengameart.org/content/furniture-kit
 - https://opengameart.org/content/car-kit
 - https://opengameart.org/content/animated-characters-pack
+- https://opengameart.org/content/mini-arena

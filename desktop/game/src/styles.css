@@ -221,9 +221,11 @@ input {
 }
 
 .hud {
-  left: 16px;
-  right: 16px;
-  bottom: 12px;
+  left: 50%;
+  right: auto;
+  bottom: 16px;
+  width: min(760px, calc(100% - 32px));
+  transform: translateX(-50%);
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 8px;
@@ -231,15 +233,28 @@ input {
 
 .stat {
   padding: 8px 10px;
-  transform: skewX(-6deg);
+  transform: skewX(-8deg);
+  background: rgba(8, 12, 18, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .stat strong {
   display: block;
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 800;
-  color: var(--gold);
+  font-style: italic;
+  color: #ffffff;
   line-height: 1;
+}
+
+.minimap {
+  position: absolute;
+  top: 64px;
+  right: 18px;
+  z-index: 3;
+  width: 148px;
+  height: 148px;
+  pointer-events: none;
 }
 
 .stat span {
@@ -270,7 +285,7 @@ input {
 }
 
 .demo {
-  top: 140px;
+  top: 224px;
   right: 20px;
   width: 280px;
 }

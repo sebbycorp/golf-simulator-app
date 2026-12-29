@@ -3,6 +3,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 
 export interface TextureSet {
@@ -23,6 +24,8 @@ export interface AssetLibrary {
   textures: Record<string, TextureSet>
   models: Record<string, THREE.Object3D>
   characters: CharacterAsset[]
+  seat: THREE.BufferGeometry
+  crowds: THREE.BufferGeometry[]
 }
 
 let library: AssetLibrary | null = null
@@ -73,6 +76,22 @@ const MODEL_URLS: Record<string, string> = {
   cityA: '/assets/models/commercial/building-a.glb',
   cityE: '/assets/models/commercial/building-e.glb',
   kart: '/assets/models/cars/kart-oobi.glb',
+  arenaStairs: '/assets/models/arena/stairs.glb',
+  arenaStairsCorner: '/assets/models/arena/stairs-corner.glb',
+  arenaWall: '/assets/models/arena/wall.glb',
+  arenaColumn: '/assets/models/arena/column.glb',
+  arenaBanner: '/assets/models/arena/banner.glb',
+  arenaBorder: '/assets/models/arena/border-straight.glb',
+  cityB: '/assets/models/commercial/building-b.glb',
+  cityC: '/assets/models/commercial/building-c.glb',
+  cityD: '/assets/models/commercial/building-d.glb',
+  cityF: '/assets/models/commercial/building-f.glb',
+  cityG: '/assets/models/commercial/building-g.glb',
+  cityH: '/assets/models/commercial/building-h.glb',
+  cityJ: '/assets/models/commercial/building-j.glb',
+  towerB: '/assets/models/commercial/building-skyscraper-b.glb',
+  towerD: '/assets/models/commercial/building-skyscraper-d.glb',
+  towerE: '/assets/models/commercial/building-skyscraper-e.glb',
 }
 
 const TEXTURE_IDS = [
@@ -160,12 +179,31 @@ export async function loadAssets(onProgress: (ratio: number, label: string) => v
     }
   }))
 
-  const golfHdri = await rgbe.loadAsync('/assets/hdri/golf_afternoon_2k.hdr')
-  const derbyHdri = await rgbe.loadAsync('/assets/hdri/derby_dusk_2k.hdr')
+  const chair = await obj.loadAsync('/assets/models/furniture/chair.obj')
+  const seatParts: THREE.BufferGeometry[] = []
+  chair.updateMatrixWorld(true)
+  chair.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const geometry = child.geometry.clone()
+    geometry.applyMatrix4(child.matrixWorld)
+    seatParts.push(geometry)
+  })
+  const seat = mergeGeometries(seatParts, false)
+  if (!seat) throw new Error('seat geometry failed to merge')
+  seat.computeBoundingBox()
+  const seatSize = seat.boundingBox!.getSize(new THREE.Vector3())
+  seat.scale(0.52 / Math.max(seatSize.y, 0.001), 0.52 / Math.max(seatSize.y, 0.001), 0.52 / Math.max(seatSize.y, 0.001))
+  seat.computeBoundingBox()
+  seat.translate(0, -seat.boundingBox!.min.y, 0)
+
+  const crowds = characters.map((character) => bakeCrowd(character))
+
+  const golfHdri = await rgbe.loadAsync('/assets/hdri/sunny_clouds_2k.hdr')
+  const derbyHdri = await rgbe.loadAsync('/assets/hdri/sunny_clouds_2k.hdr')
   golfHdri.mapping = THREE.EquirectangularReflectionMapping
   derbyHdri.mapping = THREE.EquirectangularReflectionMapping
 
-  library = { golfHdri, derbyHdri, textures, models, characters }
+  library = { golfHdri, derbyHdri, textures, models, characters, seat, crowds }
   onProgress(1, 'Ready')
   return library
 }
@@ -192,6 +230,43 @@ export function placeModel(
   return object
 }
 
+function bakeCrowd(character: CharacterAsset): THREE.BufferGeometry {
+  const root = SkeletonUtils.clone(character.scene)
+  const mixer = new THREE.AnimationMixer(root)
+  const clip = character.animations.find((item) => /sit|idle/i.test(item.name)) ?? character.animations[0]
+  if (clip) mixer.clipAction(clip).play()
+  mixer.update(0.35)
+  root.updateMatrixWorld(true)
+  const parts: THREE.BufferGeometry[] = []
+  root.traverse((child) => {
+    if (!(child instanceof THREE.SkinnedMesh)) return
+    child.skeleton.update()
+    const geometry = child.geometry.clone()
+    const position = geometry.getAttribute('position')
+    const vertex = new THREE.Vector3()
+    for (let i = 0; i < position.count; i += 1) {
+      vertex.fromBufferAttribute(position, i)
+      child.applyBoneTransform(i, vertex)
+      vertex.applyMatrix4(child.matrixWorld)
+      position.setXYZ(i, vertex.x, vertex.y, vertex.z)
+    }
+    geometry.deleteAttribute('skinIndex')
+    geometry.deleteAttribute('skinWeight')
+    parts.push(geometry)
+  })
+  const merged = mergeGeometries(parts, false)
+  if (!merged) throw new Error('crowd geometry failed to merge')
+  merged.computeBoundingBox()
+  const size = merged.boundingBox!.getSize(new THREE.Vector3())
+  const scale = 1.55 / Math.max(size.y, 0.001)
+  merged.scale(scale, scale, scale)
+  merged.computeBoundingBox()
+  const center = merged.boundingBox!.getCenter(new THREE.Vector3())
+  merged.translate(-center.x, -merged.boundingBox!.min.y, -center.z)
+  merged.computeVertexNormals()
+  return merged
+}
+
 export function cloneCharacter(index: number): { root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: THREE.AnimationClip[] } {
   const source = getLibrary().characters[index % getLibrary().characters.length]
   const root = SkeletonUtils.clone(source.scene)
@@ -215,7 +290,7 @@ export function applyHdri(renderer: THREE.WebGLRenderer, scene: THREE.Scene, hdr
   const env = pmrem.fromEquirectangular(hdri).texture
   scene.environment = env
   scene.background = hdri
-  scene.environmentIntensity = 0.9
-  scene.backgroundIntensity = 0.8
+  scene.environmentIntensity = 1.05
+  scene.backgroundIntensity = 1.18
   pmrem.dispose()
 }

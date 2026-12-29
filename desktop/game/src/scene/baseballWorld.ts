@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { CF_FENCE_FT, LF_FENCE_FT, RF_FENCE_FT } from '../physics/baseball'
 import { feetToMeters } from '../physics/units'
-import { dressBaseball } from './dressScenery'
+import { bounceCrowd, dressBaseball, type CrowdRig } from './dressScenery'
+import { textureSet } from './assetLibrary'
+import { makeBlobTree, makeTallGrass, placeCliff, tickTallGrass, type GrassPatch } from './fortniteLook'
 import {
   adBoard,
   addLights,
@@ -19,6 +21,8 @@ export interface BaseballWorld {
   clouds: THREE.Group[]
   crowd: THREE.InstancedMesh
   mixers: THREE.AnimationMixer[]
+  crowdRig: CrowdRig
+  tallGrass: GrassPatch
   celebrating: boolean
 }
 
@@ -54,7 +58,7 @@ export function updateScoreboard(mesh: THREE.Mesh, text: string, flash = ''): vo
   material.map = map
   material.emissiveMap = map
   material.emissive = new THREE.Color(0xffffff)
-  material.emissiveIntensity = 0.72
+  material.emissiveIntensity = 0.55
   material.needsUpdate = true
 }
 
@@ -79,7 +83,7 @@ function makeFloodlight(x: number, z: number): THREE.Group {
     new THREE.MeshBasicMaterial({
       color: 0xfff1c8,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.16,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -88,7 +92,7 @@ function makeFloodlight(x: number, z: number): THREE.Group {
   beam.position.set(0, 13.2, 5)
   beam.rotation.x = Math.PI
   group.add(beam)
-  const spot = new THREE.SpotLight(0xfff1d0, 40, 90, 0.42, 0.45, 1.2)
+  const spot = new THREE.SpotLight(0xfff4dc, 90, 160, 0.5, 0.4, 1.1)
   spot.position.set(0, 24, 0.6)
   spot.target.position.set(0, 0, 18)
   group.add(spot)
@@ -97,6 +101,28 @@ function makeFloodlight(x: number, z: number): THREE.Group {
   return group
 }
 
+
+function claySurface(repeat: number): THREE.MeshStandardMaterial {
+  const clay = textureSet('clay_floor_001')
+  if (!clay) return surface('clay', repeat, { color: 0xe2a15a })
+  const map = clay.map.clone()
+  const normalMap = clay.normalMap.clone()
+  const roughnessMap = clay.roughnessMap.clone()
+  const aoMap = clay.aoMap.clone()
+  for (const texture of [map, normalMap, roughnessMap, aoMap]) {
+    texture.repeat.set(repeat, repeat)
+    texture.needsUpdate = true
+  }
+  return new THREE.MeshStandardMaterial({
+    map,
+    normalMap,
+    roughnessMap,
+    aoMap,
+    color: 0xd4843c,
+    roughness: 0.92,
+    metalness: 0.02,
+  })
+}
 
 function grassDiamond(): THREE.Shape {
   const shape = new THREE.Shape()
@@ -127,11 +153,20 @@ function makeWallPanel(angle: number, radius: number): THREE.Group {
 
 export function buildBaseballWorld(): BaseballWorld {
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(0xd7a08c, 220, 620)
-  addLights(scene, true)
+  scene.fog = new THREE.Fog(0xc8e7ff, 260, 780)
+  addLights(scene, false)
 
+  const grassMat = surface('grass', 42, { color: 0x6ecf3a })
+  grassMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      float stripe = step(0.5, fract(vMapUv.y * 16.0));
+      diffuseColor.rgb *= mix(vec3(0.72, 0.9, 0.62), vec3(1.08, 1.16, 0.92), stripe);`,
+    )
+  }
   const grass = shadowed(
-    new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(430), 128), surface('checker', 48, { color: 0x9ccc6a })),
+    new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(430), 128), grassMat),
     false,
     true,
   )
@@ -139,7 +174,7 @@ export function buildBaseballWorld(): BaseballWorld {
   scene.add(grass)
 
   const warning = shadowed(
-    new THREE.Mesh(new THREE.RingGeometry(feetToMeters(346), feetToMeters(368), 128), surface('clay', 8)),
+    new THREE.Mesh(new THREE.RingGeometry(feetToMeters(346), feetToMeters(368), 128), claySurface(10)),
     false,
     true,
   )
@@ -147,12 +182,12 @@ export function buildBaseballWorld(): BaseballWorld {
   warning.position.y = 0.03
   scene.add(warning)
 
-  const dirt = shadowed(new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(95), 96), surface('clay', 6)), false, true)
+  const dirt = shadowed(new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(95), 96), claySurface(8)), false, true)
   dirt.rotation.x = -Math.PI / 2
   dirt.position.set(0, 0.045, feetToMeters(58))
   scene.add(dirt)
 
-  const homeDirt = shadowed(new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(13), 48), surface('clay', 3)), false, true)
+  const homeDirt = shadowed(new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(13), 48), claySurface(4)), false, true)
   homeDirt.rotation.x = -Math.PI / 2
   homeDirt.position.set(0, 0.05, 0.4)
   scene.add(homeDirt)
@@ -166,7 +201,7 @@ export function buildBaseballWorld(): BaseballWorld {
 
   const mound = shadowed(new THREE.Mesh(
     new THREE.CylinderGeometry(2.4, 2.7, 0.26, 32),
-    surface('clay', 2, { color: 0xd2a06a }),
+    claySurface(3),
   ))
   mound.position.set(0, 0.13, feetToMeters(60.5))
   scene.add(mound)
@@ -196,7 +231,7 @@ export function buildBaseballWorld(): BaseballWorld {
     const bag = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.72), solid(0xf4f1e4)))
     bag.position.set(x, 0.1, z)
     scene.add(bag)
-    const cut = shadowed(new THREE.Mesh(new THREE.CircleGeometry(2.4, 32), surface('clay', 2)), false, true)
+    const cut = shadowed(new THREE.Mesh(new THREE.CircleGeometry(2.4, 32), claySurface(2)), false, true)
     cut.rotation.x = -Math.PI / 2
     cut.position.set(x, 0.055, z)
     scene.add(cut)
@@ -386,13 +421,13 @@ export function buildBaseballWorld(): BaseballWorld {
   scene.add(headerLabel)
 
   const boardFrame = shadowed(new THREE.Mesh(new THREE.BoxGeometry(40, 24, 1.5), surface('steel', 1, { color: 0x2a3340 })))
-  boardFrame.position.set(0, 26, boardZ)
+  boardFrame.position.set(0, 22, boardZ)
   scene.add(boardFrame)
   const scoreboard = new THREE.Mesh(
     new THREE.PlaneGeometry(36.5, 21),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, emissiveIntensity: 1.1 }),
   )
-  scoreboard.position.set(0, 26, boardZ - 0.85)
+  scoreboard.position.set(0, 22, boardZ - 0.85)
   scoreboard.rotation.y = Math.PI
   scene.add(scoreboard)
   updateScoreboard(scoreboard, 'HR 0    OUTS 0/10\nEXIT --    DIST --')
@@ -421,14 +456,25 @@ export function buildBaseballWorld(): BaseballWorld {
   const tracer = new THREE.Group()
   scene.add(tracer)
 
-  return { scene, ball, tracer, scoreboard, clouds, crowd, mixers: dressed.mixers, celebrating: false }
+  const tallGrass = makeTallGrass(1400, (i) => {
+    const side = i % 2 === 0 ? -1 : 1
+    const x = side * (7.2 + ((i * 11) % 90) / 7)
+    const z = -10 + ((i * 7) % 110) * 0.18
+    return { x, y: 0.02, z, scale: 1.1 + (i % 4) * 0.1, yaw: i * 0.6 }
+  })
+  scene.add(tallGrass.mesh)
+  for (let i = 0; i < 12; i += 1) {
+    const side = i % 2 === 0 ? -1 : 1
+    const tree = makeBlobTree(12 + (i % 4), i % 2 === 0)
+    tree.position.set(side * (72 + (i % 3) * 6), 0, 18 + i * 12)
+    scene.add(tree)
+    scene.add(placeCliff(side * 88, -1, 28 + i * 12, 18 + (i % 3) * 2, side * 0.5))
+  }
+
+  return { scene, ball, tracer, scoreboard, clouds, crowd, mixers: dressed.mixers, crowdRig: dressed, tallGrass, celebrating: false }
 }
 
 export function animateBaseballWorld(world: BaseballWorld, time: number): void {
-  const dt = 1 / 60
-  for (const mixer of world.mixers) {
-    mixer.timeScale = world.celebrating ? 1.6 : 1
-    mixer.update(dt)
-  }
-  void time
+  bounceCrowd(world.crowdRig, time, world.celebrating)
+  tickTallGrass(world.tallGrass, time)
 }

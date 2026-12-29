@@ -1,0 +1,352 @@
+import * as THREE from 'three'
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
+import { cloneCharacter, placeModel } from './assetLibrary'
+
+export interface GrassPatch {
+  mesh: THREE.InstancedMesh
+  material: THREE.MeshBasicMaterial
+}
+
+export interface Athlete {
+  root: THREE.Object3D
+  mixer: THREE.AnimationMixer
+  idle: THREE.AnimationAction | null
+  swing: THREE.AnimationAction | null
+}
+
+function bladeGeometry(): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry()
+  const positions: number[] = []
+  const uvs: number[] = []
+  const colors: number[] = []
+  const indices: number[] = []
+  const blades = 10
+  for (let blade = 0; blade < blades; blade += 1) {
+    const ox = ((blade % 5) - 2) * 0.18
+    const oz = (Math.floor(blade / 5) - 0.5) * 0.2
+    const lean = ((blade % 3) - 1) * 0.08
+    const height = 1.45 + (blade % 4) * 0.16
+    const base = blade * 5
+    positions.push(
+      ox - 0.2, 0, oz,
+      ox + 0.2, 0, oz,
+      ox + 0.07 + lean, height * 0.52, oz + 0.04,
+      ox - 0.07 + lean, height * 0.52, oz + 0.04,
+      ox + lean * 1.4, height, oz + 0.08,
+    )
+    uvs.push(0, 0, 1, 0, 1, 0.55, 0, 0.55, 0.5, 1)
+    colors.push(
+      0.28, 0.58, 0.06,
+      0.28, 0.58, 0.06,
+      0.62, 0.86, 0.1,
+      0.62, 0.86, 0.1,
+      0.95, 0.98, 0.22,
+    )
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3, base + 3, base + 2, base + 4)
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+export function makeTallGrass(
+  count: number,
+  place: (index: number) => { x: number; y: number; z: number; scale: number; yaw: number },
+): GrassPatch {
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = { value: 0 }
+    material.userData.shader = shader
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float sway = sin(uTime * 1.8 + instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.21);
+        transformed.x += sway * 0.28 * uv.y;
+        transformed.z += cos(uTime * 1.35 + instanceMatrix[3].z * 0.27) * 0.16 * uv.y;`,
+      )
+  }
+  material.customProgramCacheKey = () => 'fortnite-grass'
+  const mesh = new THREE.InstancedMesh(bladeGeometry(), material, count)
+  const dummy = new THREE.Object3D()
+  for (let i = 0; i < count; i += 1) {
+    const spot = place(i)
+    dummy.position.set(spot.x, spot.y, spot.z)
+    dummy.rotation.set((i % 5) * 0.05, spot.yaw, ((i % 7) - 3) * 0.04)
+    dummy.scale.set(1.05 + (i % 4) * 0.12, spot.scale, 1.05 + (i % 3) * 0.1)
+    dummy.updateMatrix()
+    mesh.setMatrixAt(i, dummy.matrix)
+  }
+  mesh.instanceMatrix.needsUpdate = true
+  mesh.computeBoundingSphere()
+  mesh.frustumCulled = true
+  mesh.castShadow = false
+  mesh.receiveShadow = false
+  return { mesh, material }
+}
+
+export function tickTallGrass(patch: GrassPatch, time: number): void {
+  const shader = patch.material.userData.shader as { uniforms: { uTime: { value: number } } } | undefined
+  if (shader) shader.uniforms.uTime.value = time
+}
+
+export function makeBlobTree(height: number, pine: boolean): THREE.Group {
+  const group = new THREE.Group()
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(height * 0.05, height * 0.085, height * 0.46, 8),
+    new THREE.MeshLambertMaterial({ color: 0x8a4e28 }),
+  )
+  trunk.position.y = height * 0.23
+  trunk.castShadow = true
+  group.add(trunk)
+  if (pine) {
+    const greens = [0x1c8a38, 0x27a844, 0x146e2c, 0x34b84c]
+    for (let i = 0; i < 5; i += 1) {
+      const radius = height * (0.34 - i * 0.045)
+      const leaf = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 10, 8),
+        new THREE.MeshLambertMaterial({ color: greens[i % greens.length] }),
+      )
+      leaf.position.y = height * (0.4 + i * 0.13)
+      leaf.scale.set(1.15, 0.62, 1.15)
+      leaf.castShadow = true
+      group.add(leaf)
+    }
+    return group
+  }
+  const greens = [0x2fbf4a, 0x49d45c, 0x1f9a3c, 0x67e06a, 0x3dcc52]
+  for (let i = 0; i < 14; i += 1) {
+    const radius = height * (0.2 + (i % 4) * 0.035)
+    const top = i < 5
+    const leaf = new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 10, 8),
+      new THREE.MeshLambertMaterial({ color: top ? 0x7be85a : greens[i % greens.length] }),
+    )
+    const angle = (i / 14) * Math.PI * 2
+    const ring = i < 6 ? 0.16 : 0.08
+    leaf.position.set(
+      Math.cos(angle) * height * ring,
+      height * (0.58 + (i % 3) * 0.1 + (top ? 0.08 : 0)),
+      Math.sin(angle) * height * ring,
+    )
+    leaf.scale.set(1.15, 0.9, 1.15)
+    leaf.castShadow = true
+    group.add(leaf)
+  }
+  return group
+}
+
+export function makeClubhouseSign(): THREE.Group {
+  const group = new THREE.Group()
+  const tee = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.38, 2.1, 10),
+    new THREE.MeshLambertMaterial({ color: 0xf2d36b }),
+  )
+  tee.position.y = 1.05
+  group.add(tee)
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(1.85, 24, 18),
+    new THREE.MeshLambertMaterial({ color: 0xf7f4ea }),
+  )
+  ball.position.y = 3.55
+  group.add(ball)
+  const dimpleMat = new THREE.MeshLambertMaterial({ color: 0xe7e2d4 })
+  for (let i = 0; i < 10; i += 1) {
+    const dimple = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), dimpleMat)
+    const angle = (i / 10) * Math.PI * 2
+    dimple.position.set(Math.cos(angle) * 1.55, 3.55 + Math.sin(i) * 0.35, Math.sin(angle) * 1.55)
+    group.add(dimple)
+  }
+  return group
+}
+
+export function makeAwning(width: number): THREE.Mesh {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 64
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    for (let i = 0; i < 8; i += 1) {
+      ctx.fillStyle = i % 2 === 0 ? '#e23b32' : '#fff6e8'
+      ctx.fillRect(i * 32, 0, 32, 64)
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  const awning = new THREE.Mesh(
+    new THREE.BoxGeometry(width, 0.16, 2.2),
+    new THREE.MeshLambertMaterial({ map }),
+  )
+  awning.rotation.x = -0.35
+  return awning
+}
+
+export function makePatio(width: number): THREE.Group {
+  const group = new THREE.Group()
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(width, 0.22, 4.2),
+    new THREE.MeshLambertMaterial({ color: 0x1f8a8a }),
+  )
+  roof.position.y = 3.4
+  group.add(roof)
+  for (const x of [-width * 0.42, width * 0.42]) {
+    const post = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.18, 3.3, 8),
+      new THREE.MeshLambertMaterial({ color: 0xf4f1e4 }),
+    )
+    post.position.set(x, 1.65, 1.6)
+    group.add(post)
+  }
+  return group
+}
+
+function keepCharacterMaterial(source: THREE.Material): THREE.MeshStandardMaterial {
+  const color = 'color' in source && source.color instanceof THREE.Color
+    ? source.color.clone()
+    : new THREE.Color(0xd8b08a)
+  const map = 'map' in source && source.map instanceof THREE.Texture ? source.map : null
+  return new THREE.MeshStandardMaterial({
+    color,
+    map,
+    roughness: 0.58,
+    metalness: 0.02,
+  })
+}
+
+export function makeAthlete(index: number): Athlete {
+  const cloned = cloneCharacter(index)
+  cloned.root.scale.multiplyScalar(2.45 / 2.6)
+  cloned.root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const source = child.material
+    if (Array.isArray(source)) child.material = source.map((item) => keepCharacterMaterial(item))
+    else child.material = keepCharacterMaterial(source)
+    child.castShadow = true
+  })
+  const idleClip = cloned.clips.find((clip) => /idle/i.test(clip.name)) ?? cloned.clips[0]
+  const swingClip = cloned.clips.find((clip) => /punch|attack|slash/i.test(clip.name)) ?? idleClip
+  const idle = idleClip ? cloned.mixer.clipAction(idleClip) : null
+  const swing = swingClip ? cloned.mixer.clipAction(swingClip) : null
+  idle?.play()
+  return { root: cloned.root, mixer: cloned.mixer, idle, swing }
+}
+
+export function swingAthlete(athlete: Athlete): void {
+  if (!athlete.swing || !athlete.idle) return
+  athlete.swing.reset()
+  athlete.swing.setLoop(THREE.LoopOnce, 1)
+  athlete.swing.clampWhenFinished = true
+  athlete.idle.crossFadeTo(athlete.swing, 0.08, false)
+  athlete.swing.play()
+  window.setTimeout(() => {
+    athlete.swing?.crossFadeTo(athlete.idle!, 0.15, false)
+    athlete.idle?.play()
+  }, 700)
+}
+
+export function makeHeldClub(): THREE.Group {
+  const group = new THREE.Group()
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.03, 1.15, 8),
+    new THREE.MeshLambertMaterial({ color: 0xd9dde3 }),
+  )
+  shaft.position.y = 0.55
+  group.add(shaft)
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.08, 0.1),
+    new THREE.MeshLambertMaterial({ color: 0x2a2f36 }),
+  )
+  head.position.set(0.08, 0.04, 0)
+  group.add(head)
+  group.rotation.z = 0.35
+  return group
+}
+
+export function makeHeldBat(): THREE.Group {
+  const group = new THREE.Group()
+  const bat = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.028, 1.05, 10),
+    new THREE.MeshLambertMaterial({ color: 0xc48a3a }),
+  )
+  bat.position.y = 0.7
+  group.add(bat)
+  group.rotation.z = -0.7
+  group.rotation.x = 0.2
+  return group
+}
+
+export function placeCliff(x: number, y: number, z: number, height: number, yaw: number): THREE.Object3D {
+  const cliff = placeModel(height > 16 ? 'cliffLarge' : 'cliffBlock', height, new THREE.Vector3(x, y, z), yaw)
+  cliff.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const materials = Array.isArray(child.material) ? child.material : [child.material]
+    for (const material of materials) {
+      if (material && 'color' in material && material.color instanceof THREE.Color) {
+        material.color.lerp(new THREE.Color(0xc5c8cc), 0.45)
+      }
+    }
+  })
+  return cliff
+}
+
+export function paintBuilding(root: THREE.Object3D, wall: number, roof: number): void {
+  let index = 0
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const source = child.material
+    const materials = Array.isArray(source) ? source : [source]
+    const painted = materials.map((material) => {
+      const next = material.clone()
+      if ('color' in next && next.color instanceof THREE.Color) {
+        const name = `${child.name} ${material.name}`.toLowerCase()
+        const useRoof = /roof|shingle|top/.test(name) || index % 5 === 0
+        next.color.set(useRoof ? roof : wall)
+        if ('emissive' in next && next.emissive instanceof THREE.Color) {
+          next.emissive.set(0x000000)
+          if ('emissiveIntensity' in next) next.emissiveIntensity = 0
+        }
+        if ('map' in next) next.map = null
+      }
+      index += 1
+      return next
+    })
+    child.material = Array.isArray(source) ? painted : painted[0]
+  })
+}
+
+export function makeGradePass(): ShaderPass {
+  return new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      uSat: { value: 1.34 },
+      uContrast: { value: 1.1 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform float uSat;
+      uniform float uContrast;
+      varying vec2 vUv;
+      void main() {
+        vec4 color = texture2D(tDiffuse, vUv);
+        float luma = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+        color.rgb = mix(vec3(luma), color.rgb, uSat);
+        color.rgb = (color.rgb - 0.5) * uContrast + 0.5;
+        gl_FragColor = color;
+      }
+    `,
+  })
+}
