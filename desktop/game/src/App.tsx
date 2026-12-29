@@ -65,6 +65,9 @@ export default function App() {
   const [loadRatio, setLoadRatio] = useState(0)
   const [ready, setReady] = useState(false)
   const [atmosphere, setAtmosphere] = useState<Atmosphere>(CALM_AIR)
+  const [quality, setQuality] = useState<'standard' | 'high'>('standard')
+  const [combo, setCombo] = useState<{ points: number; mult: number } | null>(null)
+  const comboRef = useRef(0)
 
   modeRef.current = mode
   clubRef.current = club
@@ -95,6 +98,9 @@ export default function App() {
       freezeAt: capture === 'golf' ? 0.30 : undefined,
       onLanded: () => {
         flyingRef.current = false
+        const chained = result.surface === 'fairway' || result.surface === 'green'
+        comboRef.current = chained ? comboRef.current + 1 : 0
+        setCombo(chained ? { points: Math.round(result.carryYards * 10), mult: comboRef.current } : null)
         setCallout(result.callout)
         setBanner('PLACE A NEW BALL DOWN')
         setShotNumber((n) => n + 1)
@@ -144,6 +150,9 @@ export default function App() {
         const next = applyDerbyResult(derbyRef.current, result.judgment, result.projectedDistanceFt)
         derbyRef.current = next
         setDerby(next)
+        const chained = result.judgment === 'HOME RUN'
+        comboRef.current = chained ? comboRef.current + 1 : 0
+        setCombo(chained ? { points: Math.round(result.projectedDistanceFt * 4), mult: comboRef.current } : null)
         const bonus = derbyBonusCallout(next)
         setCallout(bonus ?? result.callout)
         if (result.judgment === 'HOME RUN') {
@@ -259,6 +268,10 @@ export default function App() {
   }, [muted])
 
   useEffect(() => {
+    viewRef.current?.setQuality(quality)
+  }, [quality, ready])
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.code === 'Space') {
         event.preventDefault()
@@ -351,6 +364,9 @@ export default function App() {
           <button className="pill mute" onClick={() => setMuted((v) => !v)}>
             {muted ? 'MUTED' : 'SOUND ON'}
           </button>
+          <button className="pill" onClick={() => setQuality((value) => (value === 'high' ? 'standard' : 'high'))}>
+            {quality === 'high' ? 'QUALITY HIGH' : 'QUALITY STD'}
+          </button>
         </div>
       </header>
 
@@ -377,7 +393,9 @@ export default function App() {
       </div>
 
       {banner && <div className="banner">{banner}</div>}
+      <div className="wind-banner">{windLabel(atmosphere)} · {atmosphere.temperatureC.toFixed(0)}°C · {atmosphere.altitudeM.toFixed(0)} M</div>
       {callout && <div className="callout">{callout}</div>}
+      {combo && <div className="combo-pop">+{combo.points.toLocaleString()} x{combo.mult}</div>}
 
       {mode === 'golf' && (
         <section className="hud golf-hud">
@@ -404,10 +422,6 @@ export default function App() {
           <div className="stat">
             <strong>{golfHud ? formatOffline(golfHud.offlineYards) : '--'}</strong>
             <span>OFFLINE</span>
-          </div>
-          <div className="stat wind-stat">
-            <strong>{windLabel(atmosphere)}</strong>
-            <span>WIND</span>
           </div>
         </section>
       )}
@@ -437,10 +451,6 @@ export default function App() {
           <div className="stat">
             <strong>{derby.homeRuns}</strong>
             <span>HR · {derby.outs}/10 OUTS</span>
-          </div>
-          <div className="stat wind-stat">
-            <strong>{windLabel(atmosphere)}</strong>
-            <span>WIND</span>
           </div>
         </section>
       )}
@@ -514,6 +524,9 @@ export default function App() {
                     </button>
                   ))}
             </div>
+            <button className="fire" onClick={fireCurrent}>
+              FIRE SHOT
+            </button>
             <label>
               Speed {sliders.speedMph.toFixed(0)} mph
               <input
@@ -587,9 +600,6 @@ export default function App() {
                 onChange={(e) => setAtmosphere({ ...atmosphere, altitudeM: Number(e.target.value) })}
               />
             </label>
-            <button className="fire" onClick={fireCurrent}>
-              FIRE SHOT
-            </button>
             {mode === 'baseball' && derby.roundOver && (
               <button
                 className="fire"

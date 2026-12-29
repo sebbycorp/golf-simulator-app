@@ -97,7 +97,7 @@ test.describe('Range Shot desktop', () => {
       await expect(page.locator('.golf-hud')).toContainText('11.2')
       await expect(page.locator('.golf-hud')).toContainText('171')
       await expect(page.locator('.golf-hud')).toContainText('16 YDS R')
-      await expect(page.locator('.golf-hud')).toContainText('CALM')
+      await expect(page.locator('.wind-banner')).toContainText('CALM')
       await expect(page.locator('.callout')).toBeVisible({ timeout: 30_000 })
       await expect(page.locator('.banner')).toHaveText('PLACE A NEW BALL DOWN', { timeout: 30_000 })
       const rest = await page.evaluate(() => {
