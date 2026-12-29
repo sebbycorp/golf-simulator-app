@@ -43,6 +43,17 @@ describe('baseball flight physics', () => {
     expect(shot.flightTime).toBeGreaterThan(shot.landing.t)
   })
 
+  it('bounces a low liner off the outfield wall', () => {
+    const shot = flyBaseball({
+      exitVelocityMph: 108,
+      launchAngleDeg: 15,
+      sprayAngleDeg: 0,
+    })
+    expect(shot.wallHit).toBe(true)
+    expect(shot.judgment).not.toBe('HOME RUN')
+    expect(shot.landing.x).toBeLessThan(122)
+  })
+
   it('increases projected distance with exit velocity', () => {
     const soft = flyBaseball({ exitVelocityMph: 85, launchAngleDeg: 27, sprayAngleDeg: 0 })
     const hard = flyBaseball({ exitVelocityMph: 108, launchAngleDeg: 27, sprayAngleDeg: 0 })

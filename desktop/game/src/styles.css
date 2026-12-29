@@ -224,10 +224,10 @@ input {
   left: 50%;
   right: auto;
   bottom: 16px;
-  width: min(760px, calc(100% - 32px));
+  width: min(980px, calc(100% - 32px));
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 8px;
 }
 
@@ -245,6 +245,11 @@ input {
   font-style: italic;
   color: #ffffff;
   line-height: 1;
+}
+
+.wind-stat strong {
+  font-size: 18px;
+  letter-spacing: 0.02em;
 }
 
 .minimap {
