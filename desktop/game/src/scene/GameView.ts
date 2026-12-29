@@ -8,7 +8,7 @@ import type { SportMode } from '../protocol/messages'
 import { animateBaseballWorld, buildBaseballWorld, updateScoreboard, type BaseballWorld } from './baseballWorld'
 import { animateGolfWorld, buildGolfWorld, golfHeight, type GolfWorld } from './golfWorld'
 import { applyHdri, getLibrary, loadAssets } from './assetLibrary'
-import { makeAthlete, makeGradePass, makeHeldBat, makeHeldClub, swingAthlete, type Athlete } from './fortniteLook'
+import { dressGolfer, makeAthlete, makeGradePass, makeHeldBat, makeHeldClub, placeGolferCap, poseGolferAddress, swingAthlete, type Athlete } from './fortniteLook'
 import { sparkTexture } from './pbr'
 
 export interface FlightPlayback {
@@ -46,6 +46,7 @@ export class GameView {
   private shockwave: THREE.Mesh | null = null
   private golfer: Athlete
   private batter: Athlete
+  private golferSwinging = false
 
   static async create(canvas: HTMLCanvasElement, onProgress: (ratio: number, label: string) => void): Promise<GameView> {
     await loadAssets(onProgress)
@@ -81,12 +82,16 @@ export class GameView {
     this.composer.addPass(new OutputPass())
     this.composer.addPass(makeGradePass())
     this.golfer = makeAthlete(0)
+    dressGolfer(this.golfer)
     this.batter = makeAthlete(2)
     this.golf.scene.add(this.golfer.root)
     this.baseball.scene.add(this.batter.root)
     const club = makeHeldClub()
-    club.position.set(0.42, 0.2, 0.22)
-    club.scale.setScalar(1.35)
+    const golferUnit = 1 / Math.max(this.golfer.root.scale.x, 0.0001)
+    club.position.set(0.18 * golferUnit, 0.78 * golferUnit, 0.42 * golferUnit)
+    club.scale.setScalar(1.05 * golferUnit)
+    club.rotation.z = 0.55
+    club.rotation.x = 0.85
     this.golfer.root.add(club)
     const bat = makeHeldBat()
     bat.position.set(0.28, 1.05, 0.16)
@@ -101,12 +106,12 @@ export class GameView {
 
   setMode(mode: SportMode): void {
     this.mode = mode
-    this.renderer.toneMappingExposure = mode === 'baseball' ? 1.08 : 1.16
+    this.renderer.toneMappingExposure = mode === 'baseball' ? 1.08 : 1.06
     this.bloom.strength = mode === 'baseball' ? 0.1 : 0.08
     this.bloom.threshold = 0.96
     const scene = mode === 'baseball' ? this.baseball.scene : this.golf.scene
-    scene.backgroundIntensity = 1.18
-    scene.environmentIntensity = 1.05
+    scene.backgroundIntensity = mode === 'baseball' ? 1.18 : 1.16
+    scene.environmentIntensity = mode === 'baseball' ? 1.05 : 1.0
     this.stopFlight()
     this.resetBall()
     this.resetCamera()
@@ -140,6 +145,12 @@ export class GameView {
     this.burstSparks(this.mode === 'golf' ? 0x9be7ff : 0xffb15a)
     this.spawnShockwave()
     swingAthlete(this.mode === 'golf' ? this.golfer : this.batter)
+    if (this.mode === 'golf') {
+      this.golferSwinging = true
+      window.setTimeout(() => {
+        this.golferSwinging = false
+      }, 920)
+    }
   }
 
   ballMarker(): { x: number; z: number; mode: SportMode } {
@@ -149,8 +160,8 @@ export class GameView {
 
   private placeAthletes(): void {
     const tee = golfHeight(0, 0)
-    this.golfer.root.position.set(-0.95, tee, -0.2)
-    this.golfer.root.rotation.y = 0.18
+    this.golfer.root.position.set(-1.55, tee + 0.46, -0.35)
+    this.golfer.root.rotation.y = 0.15
     this.batter.root.position.set(-0.85, 0, -0.4)
     this.batter.root.rotation.y = 0.45
   }
@@ -192,8 +203,8 @@ export class GameView {
 
   private resetCamera(): void {
     if (this.mode === 'golf') {
-      this.camera.position.set(-2.5, golfHeight(0, 0) + 2.45, -5.8)
-      this.lookTarget.set(0.35, golfHeight(0, 0) + 1.25, 20)
+      this.camera.position.set(-3.4, golfHeight(0, 0) + 2.05, -5.2)
+      this.lookTarget.set(0.4, golfHeight(0, 0) + 1.15, 48)
       this.camera.lookAt(this.lookTarget)
     } else {
       this.camera.position.set(-2.6, 2.4, -5.4)
@@ -223,13 +234,13 @@ export class GameView {
     const raw = visible.map((p) => new THREE.Vector3(p.z, p.y + 0.28, p.x))
     const curve = new THREE.CatmullRomCurve3(raw, false, 'centripetal', 0.35)
     const sampled = curve.getPoints(Math.min(180, Math.max(64, raw.length * 3)))
-    const outer = this.mode === 'baseball' ? 0xff5a18 : 0x49d4ff
-    const mid = this.mode === 'baseball' ? 0xffb02a : 0xffe08a
+    const outer = this.mode === 'baseball' ? 0xff5a18 : 0x1ec8ff
+    const mid = this.mode === 'baseball' ? 0xffb02a : 0x7af0ff
     const tubeCurve = new THREE.CatmullRomCurve3(sampled, false, 'centripetal', 0.2)
-    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.85 : 0.7, outer, 0.55))
-    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.42 : 0.34, mid, 0.85))
-    this.worldTracer().add(this.energyTube(tubeCurve, 0.16, 0xfffdf6, 1))
-    this.spawnTrailSparks(sampled)
+    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.85 : 0.16, outer, this.mode === 'baseball' ? 0.55 : 0.9))
+    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.42 : 0.08, mid, this.mode === 'baseball' ? 0.85 : 1))
+    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.16 : 0.035, 0xfffdf6, 1))
+    if (this.mode === 'baseball') this.spawnTrailSparks(sampled)
   }
 
   private energyTube(curve: THREE.CatmullRomCurve3, radius: number, color: number, opacity: number): THREE.Mesh {
@@ -241,7 +252,7 @@ export class GameView {
         transparent: opacity < 1,
         opacity,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: this.mode === 'golf' ? THREE.NormalBlending : THREE.AdditiveBlending,
       }),
     )
   }
@@ -298,8 +309,8 @@ export class GameView {
   private followCamera(point: TrajectoryPoint, landing: boolean, dt: number): void {
     if (this.capture) {
       if (this.mode === 'golf') {
-        this.camera.position.set(2.6, golfHeight(0, 0) + 2.15, -6.4)
-        this.lookTarget.set(point.z * 0.12, Math.max(point.y * 0.22, 6.2), Math.min(point.x + 36, 110))
+        this.camera.position.set(-3.5, golfHeight(0, 0) + 2.15, -5.0)
+        this.lookTarget.set(0.3, Math.max(point.y * 0.16, 2.2), Math.min(point.x + 32, 100))
       } else {
         this.camera.position.set(8.5, 5.2, -9)
         this.lookTarget.set(-1.5, 9.5, 62)
@@ -460,6 +471,8 @@ export class GameView {
     if (this.mode === 'golf') {
       animateGolfWorld(this.golf, t)
       this.golfer.mixer.update(dt)
+      if (this.golferSwinging) placeGolferCap(this.golfer)
+      else poseGolferAddress(this.golfer)
     } else {
       animateBaseballWorld(this.baseball, t)
       this.batter.mixer.update(dt)

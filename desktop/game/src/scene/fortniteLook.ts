@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
-import { cloneCharacter, placeModel } from './assetLibrary'
+import { cloneCharacter, placeModel, textureSet } from './assetLibrary'
 
 export interface GrassPatch {
   mesh: THREE.InstancedMesh
@@ -212,12 +212,91 @@ function keepCharacterMaterial(source: THREE.Material): THREE.MeshStandardMateri
     ? source.color.clone()
     : new THREE.Color(0xd8b08a)
   const map = 'map' in source && source.map instanceof THREE.Texture ? source.map : null
-  return new THREE.MeshStandardMaterial({
+  const next = new THREE.MeshStandardMaterial({
     color,
     map,
     roughness: 0.58,
     metalness: 0.02,
   })
+  next.name = source.name
+  return next
+}
+
+const GOLFER_COLORS: Record<string, number> = {
+  Skin: 0xe0b089,
+  Shirt: 0x2f8cff,
+  Pants: 0xc4a46a,
+  Belt: 0x5a3a22,
+  Face: 0xfff4ea,
+  Hair: 0x3a2416,
+}
+
+export function dressGolfer(athlete: Athlete): void {
+  athlete.root.scale.multiplyScalar(1.82 / 2.45)
+  athlete.root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const materials = Array.isArray(child.material) ? child.material : [child.material]
+    for (const material of materials) {
+      if (!(material instanceof THREE.MeshStandardMaterial)) continue
+      const next = GOLFER_COLORS[material.name]
+      if (next !== undefined) material.color.set(next)
+      material.roughness = 0.55
+      material.metalness = 0.02
+    }
+  })
+  const cap = new THREE.Group()
+  cap.name = 'golferCap'
+  const crown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    new THREE.MeshStandardMaterial({ color: 0xf7fbff, roughness: 0.42 }),
+  )
+  const band = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.285, 0.285, 0.055, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1f6fe0, roughness: 0.4 }),
+  )
+  band.position.y = 0.01
+  const brim = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.32, 0.03, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1a5fd0, roughness: 0.4 }),
+  )
+  brim.position.set(0, -0.01, 0.12)
+  brim.scale.z = 1.4
+  cap.add(crown, band, brim)
+  cap.traverse((child) => {
+    child.frustumCulled = false
+  })
+  cap.scale.setScalar(1 / Math.max(athlete.root.scale.x, 0.0001))
+  athlete.root.add(cap)
+  placeGolferCap(athlete)
+}
+
+export function placeGolferCap(athlete: Athlete): void {
+  const cap = athlete.root.getObjectByName('golferCap')
+  const head = athlete.root.getObjectByName('Head')
+  if (!cap || !head) return
+  athlete.root.updateWorldMatrix(true, true)
+  const anchor = new THREE.Vector3()
+  head.getWorldPosition(anchor)
+  anchor.y += 0.34
+  athlete.root.worldToLocal(anchor)
+  cap.position.copy(anchor)
+  cap.quaternion.identity()
+}
+
+export function poseGolferAddress(athlete: Athlete): void {
+  const bend = (name: string, axis: 'x' | 'y' | 'z', delta: number) => {
+    const bone = athlete.root.getObjectByName(name)
+    if (bone) bone.rotation[axis] += delta
+  }
+  bend('Torso', 'x', 0.34)
+  bend('Abdomen', 'x', 0.22)
+  bend('UpperArmL', 'y', 0.95)
+  bend('UpperArmR', 'y', -0.95)
+  bend('LowerArmL', 'y', 0.35)
+  bend('LowerArmR', 'y', -0.35)
+  bend('UpperLegL', 'x', 0.18)
+  bend('UpperLegR', 'x', 0.18)
+  placeGolferCap(athlete)
 }
 
 export function makeAthlete(index: number): Athlete {
@@ -282,6 +361,39 @@ export function makeHeldBat(): THREE.Group {
   return group
 }
 
+export function makeLayeredCliff(height: number): THREE.Group {
+  const group = new THREE.Group()
+  const rock = new THREE.MeshStandardMaterial({
+    color: 0xd5dbe2,
+    map: null,
+    roughness: 0.92,
+    metalness: 0,
+  })
+  const dark = new THREE.MeshStandardMaterial({
+    color: 0xb7c0c8,
+    map: null,
+    roughness: 0.94,
+    metalness: 0,
+  })
+  const grass = new THREE.MeshStandardMaterial({ color: 0x5fbf45, roughness: 0.86, metalness: 0 })
+  const layers = 5
+  for (let i = 0; i < layers; i += 1) {
+    const width = height * (1.15 - i * 0.12)
+    const depth = height * (0.72 - i * 0.06)
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(width, height * 0.26, depth), i % 2 === 0 ? rock : dark)
+    slab.position.set((i % 2 === 0 ? -1 : 1) * height * 0.04, height * (0.12 + i * 0.18), (i % 3 - 1) * height * 0.03)
+    slab.rotation.y = (i - 2) * 0.08
+    slab.castShadow = true
+    slab.receiveShadow = true
+    group.add(slab)
+  }
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(height * 0.42, 12, 8), grass)
+  cap.scale.set(1.35, 0.28, 1.05)
+  cap.position.y = height * 0.98
+  group.add(cap)
+  return group
+}
+
 export function placeCliff(x: number, y: number, z: number, height: number, yaw: number): THREE.Object3D {
   const cliff = placeModel(height > 16 ? 'cliffLarge' : 'cliffBlock', height, new THREE.Vector3(x, y, z), yaw)
   cliff.traverse((child) => {
@@ -294,6 +406,37 @@ export function placeCliff(x: number, y: number, z: number, height: number, yaw:
     }
   })
   return cliff
+}
+
+export function placeGolfCliff(x: number, y: number, z: number, height: number, yaw: number): THREE.Object3D {
+  const cliff = placeModel(height > 12 ? 'cliffLarge' : 'cliffTop', height, new THREE.Vector3(x, y, z), yaw)
+  const rock = textureSetSafe()
+  cliff.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const grassCap = /grass/i.test(child.material instanceof THREE.Material ? child.material.name : '')
+    child.material = new THREE.MeshStandardMaterial({
+      color: grassCap ? 0x6fbf45 : 0xb4b8be,
+      map: grassCap ? null : rock,
+      roughness: 0.9,
+      metalness: 0,
+    })
+    child.castShadow = true
+    child.receiveShadow = true
+  })
+  return cliff
+}
+
+function textureSetSafe(): THREE.Texture | null {
+  try {
+    const rock = textureSet('rock_face')
+    if (!rock) return null
+    const map = rock.map.clone()
+    map.repeat.set(2, 2)
+    map.needsUpdate = true
+    return map
+  } catch {
+    return null
+  }
 }
 
 export function paintBuilding(root: THREE.Object3D, wall: number, roof: number): void {

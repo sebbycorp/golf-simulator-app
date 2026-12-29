@@ -44,7 +44,7 @@ export function dressGolf(scene: THREE.Scene): THREE.Group {
   for (let i = 0; i < 48; i += 1) {
     const z = 4 + hash(i * 2.2) * 220
     const side = i % 2 === 0 ? -1 : 1
-    const x = fairwayCenter(z) + side * (16 + hash(i + 4) * 6)
+    const x = fairwayCenter(z) + side * (20.5 + hash(i + 4) * 5)
     const clump = placeModel(i % 3 === 0 ? 'grassLarge' : i % 3 === 1 ? 'grassLeafs' : 'grass', 0.55 + hash(i) * 0.35, new THREE.Vector3(x, golfHeight(x, z), z), hash(i + 1) * 6)
     root.add(clump)
   }
@@ -57,8 +57,8 @@ export function dressGolf(scene: THREE.Scene): THREE.Group {
     root.add(flower)
   }
 
-  const pondZ = 28
-  const pondX = fairwayCenter(pondZ) - 16
+  const pondZ = 36
+  const pondX = fairwayCenter(pondZ) - 32
   for (let i = 0; i < 10; i += 1) {
     const a = (i / 10) * Math.PI * 2
     const x = pondX + Math.cos(a) * 12
