@@ -109,7 +109,10 @@ const TEXTURE_IDS = [
 function prep(texture: THREE.Texture, srgb: boolean): THREE.Texture {
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.RepeatWrapping
-  texture.anisotropy = 8
+  texture.anisotropy = 16
+  texture.generateMipmaps = true
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.magFilter = THREE.LinearFilter
   texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
   texture.needsUpdate = true
   return texture

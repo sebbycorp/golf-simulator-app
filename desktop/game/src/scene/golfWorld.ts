@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { textureSet } from './assetLibrary'
 import { dressGolf } from './dressScenery'
 import { makeAwning, makeBlobTree, makeClubhouseSign, makeLayeredCliff, makePatio, makeTallGrass, tickTallGrass, type GrassPatch } from './fortniteLook'
 import { PIN_YARDS } from '../physics/golf'
@@ -98,7 +99,7 @@ function makeFairwayStrip(): THREE.Mesh {
     const leftY = golfHeight(cx - width, z) + 0.08
     const rightY = golfHeight(cx + width, z) + 0.08
     positions.push(cx - width, leftY, z, cx + width, rightY, z)
-    uvs.push(0, i / segments * 18, 2.4, i / segments * 18)
+    uvs.push((cx - width) / 3.2, z / 3.2, (cx + width) / 3.2, z / 3.2)
     if (i < segments) {
       const a = i * 2
       indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
@@ -109,8 +110,87 @@ function makeFairwayStrip(): THREE.Mesh {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  const fairway = new THREE.MeshBasicMaterial({ color: 0x3dcc45 })
-  return shadowed(new THREE.Mesh(geometry, fairway), false, true)
+  return shadowed(new THREE.Mesh(geometry, makeFairwayMaterial()), false, true)
+}
+
+function prepGrassTexture(texture: THREE.Texture, srgb: boolean): THREE.Texture {
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = 16
+  texture.generateMipmaps = true
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
+  texture.needsUpdate = true
+  return texture
+}
+
+function makeFairwayMaterial(): THREE.MeshStandardMaterial {
+  const grass = textureSet('grass001')
+  const material = grass
+    ? new THREE.MeshStandardMaterial({
+        map: prepGrassTexture(grass.map.clone(), true),
+        normalMap: prepGrassTexture(grass.normalMap.clone(), false),
+        roughnessMap: prepGrassTexture(grass.roughnessMap.clone(), false),
+        color: 0xd7efc4,
+        roughness: 0.88,
+        metalness: 0,
+      })
+    : new THREE.MeshStandardMaterial({ color: 0x5aaa4e, roughness: 0.9, metalness: 0 })
+  material.normalScale = new THREE.Vector2(1.45, 1.45)
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFairwayWorld;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvFairwayWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFairwayWorld;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float stripe = step(0.5, fract(vFairwayWorld.z / 7.5));
+        float macro = sin(vFairwayWorld.x * 0.18) * cos(vFairwayWorld.z * 0.055);
+        float grain = sin(vFairwayWorld.x * 1.35 + vFairwayWorld.z * 0.42) * cos(vFairwayWorld.z * 1.15);
+        float lateral = abs(vFairwayWorld.x - sin(vFairwayWorld.z * 0.011) * 7.2);
+        float edge = 1.0 - smoothstep(13.6, 17.6, lateral);
+        diffuseColor.rgb *= mix(vec3(0.58, 0.74, 0.46), vec3(1.05, 1.12, 0.82), stripe);
+        diffuseColor.rgb *= 0.97 + macro * 0.06 + grain * 0.03;
+        diffuseColor.rgb *= mix(0.8, 1.0, edge);`,
+      )
+  }
+  material.customProgramCacheKey = () => 'fairway-stripes'
+  return material
+}
+
+function makeFirstCut(): THREE.Group {
+  const group = new THREE.Group()
+  const material = surface('rough', 10, { color: 0x2f7434 })
+  for (const side of [-1, 1]) {
+    const segments = 96
+    const positions: number[] = []
+    const uvs: number[] = []
+    const indices: number[] = []
+    for (let i = 0; i <= segments; i += 1) {
+      const z = -1 + (i / segments) * 320
+      const cx = fairwayCenter(z)
+      const inner = 17.5 + Math.sin(z * 0.02) * 1.6
+      const outer = inner + 3.4
+      const x0 = cx + side * inner
+      const x1 = cx + side * outer
+      positions.push(x0, golfHeight(x0, z) + 0.05, z, x1, golfHeight(x1, z) + 0.04, z)
+      uvs.push(0, z / 4, 1, z / 4)
+      if (i < segments) {
+        const a = i * 2
+        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
+      }
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    group.add(shadowed(new THREE.Mesh(geometry, material), false, true))
+  }
+  return group
 }
 
 function makeCartPath(): THREE.Mesh {
@@ -163,12 +243,13 @@ export function buildGolfWorld(): GolfWorld {
     uv.setXY(i, x / 18, (140 - y) / 18)
   }
   terrainGeo.computeVertexNormals()
-  const rough = shadowed(new THREE.Mesh(terrainGeo, surface('rough', 18, { color: 0x5fad45 })), false, true)
+  const rough = shadowed(new THREE.Mesh(terrainGeo, surface('rough', 18, { color: 0x2c6830 })), false, true)
   rough.rotation.x = -Math.PI / 2
   rough.position.set(0, 0, 140)
   scene.add(rough)
 
   scene.add(makeFairwayStrip())
+  scene.add(makeFirstCut())
   scene.add(makeCartPath())
 
 
@@ -201,7 +282,7 @@ export function buildGolfWorld(): GolfWorld {
   const pinZ = yardsToMeters(PIN_YARDS)
   const green = shadowed(new THREE.Mesh(
     new THREE.CylinderGeometry(14.2, 15.2, 0.5, 64),
-    new THREE.MeshBasicMaterial({ color: 0x62d84e }),
+    surface('grass', 6, { color: 0x5cb85a }),
   ))
   green.position.set(fairwayCenter(pinZ), golfHeight(0, pinZ) + 0.22, pinZ)
   scene.add(green)

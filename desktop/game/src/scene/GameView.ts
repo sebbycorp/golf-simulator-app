@@ -10,7 +10,7 @@ import type { SportMode } from '../protocol/messages'
 import { animateBaseballWorld, buildBaseballWorld, updateScoreboard, type BaseballWorld } from './baseballWorld'
 import { animateGolfWorld, buildGolfWorld, golfHeight, type GolfWorld } from './golfWorld'
 import { applyHdri, getLibrary, loadAssets } from './assetLibrary'
-import { clearGrassNearBall, dressGolfer, makeAthlete, makeGradePass, makeHeldBat, makeHeldClub, placeGolferCap, poseGolferAddress, swingAthlete, type Athlete } from './fortniteLook'
+import { clearGrassNearBall, dressBatter, dressGolfer, makeAthlete, makeGradePass, makeHeldBat, makeHeldClub, placeBatterBat, placeBatterHelmet, placeBatterNumber, placeGolferCap, poseBatterStance, poseGolferAddress, swingAthlete, type Athlete } from './fortniteLook'
 import { sparkTexture } from './pbr'
 
 export interface FlightPlayback {
@@ -60,6 +60,7 @@ export class GameView {
   private golfer: Athlete
   private batter: Athlete
   private golferSwinging = false
+  private batterSwinging = false
   private ballShadow: THREE.Mesh
   private yardMarker: THREE.Sprite | null = null
   private landingFx: THREE.Object3D[] = []
@@ -106,6 +107,7 @@ export class GameView {
     this.golfer = makeAthlete(0)
     dressGolfer(this.golfer)
     this.batter = makeAthlete(2)
+    dressBatter(this.batter)
     this.golf.scene.add(this.golfer.root)
     this.baseball.scene.add(this.batter.root)
     const club = makeHeldClub()
@@ -116,9 +118,10 @@ export class GameView {
     club.rotation.x = 0.85
     this.golfer.root.add(club)
     const bat = makeHeldBat()
-    bat.position.set(0.28, 1.05, 0.16)
-    bat.scale.setScalar(1.25)
+    const batterUnit = 1 / Math.max(this.batter.root.scale.x, 0.0001)
+    bat.scale.setScalar(1.2 * batterUnit)
     this.batter.root.add(bat)
+    placeBatterBat(this.batter)
     this.ballShadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.28, 24),
       new THREE.MeshBasicMaterial({ color: 0x102010, transparent: true, opacity: 0.38, depthWrite: false }),
@@ -188,6 +191,11 @@ export class GameView {
       window.setTimeout(() => {
         this.golferSwinging = false
       }, 920)
+    } else {
+      this.batterSwinging = true
+      window.setTimeout(() => {
+        this.batterSwinging = false
+      }, 920)
     }
   }
 
@@ -200,8 +208,8 @@ export class GameView {
     const tee = golfHeight(0, 0)
     this.golfer.root.position.set(-1.55, tee + 0.46, -0.35)
     this.golfer.root.rotation.y = 0.15
-    this.batter.root.position.set(-0.85, 0, -0.4)
-    this.batter.root.rotation.y = 0.45
+    this.batter.root.position.set(-1.2, 0, -0.1)
+    this.batter.root.rotation.y = 0.95
   }
 
   burstCelebration(): void {
@@ -250,8 +258,8 @@ export class GameView {
       this.lookTarget.set(0.4, golfHeight(0, 0) + 1.15, 48)
       this.camera.lookAt(this.lookTarget)
     } else {
-      this.camera.position.set(-2.6, 2.4, -5.4)
-      this.lookTarget.set(0.4, 1.4, 18)
+      this.camera.position.set(-4.15, 2.35, -5.35)
+      this.lookTarget.set(0.15, 1.05, 10)
       this.camera.lookAt(this.lookTarget)
     }
   }
@@ -702,6 +710,11 @@ export class GameView {
     } else {
       animateBaseballWorld(this.baseball, t)
       this.batter.mixer.update(dt)
+      if (this.batterSwinging) {
+        placeBatterHelmet(this.batter)
+        placeBatterNumber(this.batter)
+      } else poseBatterStance(this.batter)
+      placeBatterBat(this.batter)
     }
 
     if (this.playback && (this.playing || this.frozen)) {
