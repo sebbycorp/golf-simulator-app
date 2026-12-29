@@ -43,6 +43,34 @@ describe('landing bounce and roll', () => {
     }
   })
 
+  it('rolls farther on the fairway than in the rough, and checks a spun wedge on the green', () => {
+    const landing = { t: 5, x: 150, y: 0, z: 0 }
+    const fairway = simulateBounceRoll({
+      landing,
+      landingVelocity: { x: 28, y: -16, z: 0 },
+      surface: 'fairway',
+      club: 'Driver',
+      spinRpm: 2500,
+    })
+    const rough = simulateBounceRoll({
+      landing,
+      landingVelocity: { x: 28, y: -16, z: 0 },
+      surface: 'rough',
+      club: 'Driver',
+      spinRpm: 2500,
+    })
+    const green = simulateBounceRoll({
+      landing,
+      landingVelocity: { x: 16, y: -22, z: 0 },
+      surface: 'green',
+      club: 'PW',
+      spinRpm: 9200,
+    })
+    expect(fairway.rollYards).toBeGreaterThan(rough.rollYards + 4)
+    expect(green.rollYards).toBeLessThan(fairway.rollYards)
+    expect(green.rollYards).toBeLessThan(12)
+  })
+
   it('makes two or three hops before the roll-out', () => {
     const rolled = simulateBounceRoll({
       landing: { t: 5, x: 200, y: 0, z: 2 },

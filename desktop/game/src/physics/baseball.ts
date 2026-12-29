@@ -1,6 +1,8 @@
+import { CALM_AIR, type Atmosphere } from './atmosphere'
 import { integrateFlight, sampleTrajectory, type TrajectoryPoint, type Vec3 } from './integrate'
 import { simulateBounceRoll } from './landing'
-import { clamp, degToRad, feetToMeters, metersToFeet, mphToMps } from './units'
+import { estimateBaseballSpin } from './spin'
+import { clamp, degToRad, feetToMeters, metersToFeet, mphToMps, radToDeg } from './units'
 
 export type BaseballJudgment = 'HOME RUN' | 'FOUL' | 'WARNING TRACK' | 'OUT'
 
@@ -9,6 +11,7 @@ export interface BaseballShotInput {
   launchAngleDeg: number
   sprayAngleDeg: number
   spinRpm?: number
+  atmosphere?: Atmosphere
 }
 
 export interface BaseballFlightResult {
@@ -24,6 +27,7 @@ export interface BaseballFlightResult {
   flightTime: number
   landing: TrajectoryPoint
   fenceDistanceFt: number
+  wallHit: boolean
 }
 
 export const FOUL_LINE_DEG = 45
@@ -63,40 +67,77 @@ function heightAtDistance(trajectory: TrajectoryPoint[], distanceMeters: number)
   return 0
 }
 
+function bounceOffWall(pos: Vec3, vel: Vec3, prev: Vec3): { pos: Vec3; vel: Vec3 } | null {
+  const dist = Math.hypot(pos.x, pos.z)
+  const prevDist = Math.hypot(prev.x, prev.z)
+  if (dist < 1e-4) return null
+  const spray = radToDeg(Math.atan2(pos.z, pos.x))
+  if (Math.abs(spray) > FOUL_LINE_DEG) return null
+  const fenceM = feetToMeters(fenceDistanceFt(spray))
+  const wallM = feetToMeters(WALL_HEIGHT_FT)
+  if (prevDist < fenceM && dist >= fenceM && pos.y < wallM) {
+    const nx = pos.x / dist
+    const nz = pos.z / dist
+    const radial = vel.x * nx + vel.z * nz
+    const restitution = 0.38
+    const nextVel = {
+      x: vel.x - (1 + restitution) * radial * nx,
+      y: vel.y * 0.72,
+      z: vel.z - (1 + restitution) * radial * nz,
+    }
+    return {
+      pos: { x: nx * (fenceM - 0.05), y: Math.max(pos.y, 0.05), z: nz * (fenceM - 0.05) },
+      vel: nextVel,
+    }
+  }
+  return null
+}
+
 export function flyBaseball(input: BaseballShotInput): BaseballFlightResult {
   const speed = mphToMps(clamp(input.exitVelocityMph, 1, 130))
   const launch = degToRad(clamp(input.launchAngleDeg, -10, 70))
   const spray = degToRad(clamp(input.sprayAngleDeg, -90, 90))
-  const spinRpm = input.spinRpm ?? 1800 + Math.max(input.launchAngleDeg, 0) * 40
+  const spin = estimateBaseballSpin(input)
+  const atmosphere = input.atmosphere ?? CALM_AIR
   const startVelocity: Vec3 = {
     x: speed * Math.cos(launch) * Math.cos(spray),
     y: speed * Math.sin(launch),
     z: speed * Math.cos(launch) * Math.sin(spray),
   }
 
+  let wallHit = false
   const flight = integrateFlight(startVelocity, {
     mass: 0.145,
     radius: 0.0366,
-    dragCd: 0.385,
-    liftCl: 0.21,
-    liftSpinScale: 1.35,
-    spinRadPerSec: Math.max(spinRpm, 0) * ((2 * Math.PI) / 60),
+    dragCd: 0.35,
+    liftCl: 0.24,
+    liftSpinScale: 1.05,
+    spinRadPerSec: Math.max(spin.backspinRpm, 0) * ((2 * Math.PI) / 60),
+    sidespinRadPerSec: spin.sidespinRpm * ((2 * Math.PI) / 60),
+    atmosphere,
+    dragCrisis: true,
     dt: 0.003,
+    onStep: (pos, vel, prev) => {
+      const hit = bounceOffWall(pos, vel, prev)
+      if (hit) wallHit = true
+      return hit
+    },
   })
 
-  const projectedDistanceFt = metersToFeet(Math.hypot(flight.landing.x, flight.landing.z))
+  const landingDistFt = metersToFeet(Math.hypot(flight.landing.x, flight.landing.z))
   const apexFeet = metersToFeet(flight.apexMeters)
   const fenceFt = fenceDistanceFt(input.sprayAngleDeg)
   const fenceM = feetToMeters(fenceFt)
   const heightAtFenceFt = metersToFeet(heightAtDistance(flight.trajectory, fenceM))
   const absSpray = Math.abs(input.sprayAngleDeg)
+  const cleared = !wallHit && landingDistFt >= fenceFt && heightAtFenceFt >= WALL_HEIGHT_FT
 
   let judgment: BaseballJudgment
   if (absSpray > FOUL_LINE_DEG) {
     judgment = 'FOUL'
-  } else if (projectedDistanceFt >= fenceFt && heightAtFenceFt >= WALL_HEIGHT_FT) {
+  } else if (cleared) {
     judgment = 'HOME RUN'
-  } else if (projectedDistanceFt >= fenceFt - WARNING_TRACK_FT) {
+  } else if (landingDistFt >= fenceFt - WARNING_TRACK_FT || wallHit) {
     judgment = 'WARNING TRACK'
   } else {
     judgment = 'OUT'
@@ -108,11 +149,12 @@ export function flyBaseball(input: BaseballShotInput): BaseballFlightResult {
         landing: flight.landing,
         landingVelocity: flight.landingVelocity,
         surface: Math.hypot(flight.landing.x, flight.landing.z) < feetToMeters(95) ? 'dirt' : 'grass',
-        spinRpm,
+        spinRpm: spin.backspinRpm,
       })
     : null
   const trajectory = grounded ? [...flight.trajectory, ...grounded.trajectory.slice(1)] : flight.trajectory
   const flightTime = grounded ? grounded.rest.t : flight.flightTime
+  const projectedDistanceFt = cleared ? Math.max(landingDistFt, fenceFt) : landingDistFt
 
   return {
     exitVelocityMph: input.exitVelocityMph,
@@ -127,6 +169,7 @@ export function flyBaseball(input: BaseballShotInput): BaseballFlightResult {
     flightTime,
     landing: flight.landing,
     fenceDistanceFt: fenceFt,
+    wallHit,
   }
 }
 
