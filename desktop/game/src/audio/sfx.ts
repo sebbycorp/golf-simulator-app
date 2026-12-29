@@ -69,6 +69,11 @@ export class SoundBoard {
     this.tone(1320, 0.18, 'sine', 0.08)
   }
 
+  bounce(): void {
+    this.noise(0.08, 0.28, 700)
+    this.tone(140, 0.1, 'sine', 0.1, 70)
+  }
+
   homeRun(): void {
     this.tone(220, 0.5, 'sawtooth', 0.12, 440)
     this.tone(330, 0.55, 'square', 0.08, 660)

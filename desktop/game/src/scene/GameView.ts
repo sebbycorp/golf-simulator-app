@@ -3,19 +3,31 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { sounds } from '../audio/sfx'
 import { sampleTrajectory, type TrajectoryPoint } from '../physics/integrate'
+import { metersToYards } from '../physics/units'
 import type { SportMode } from '../protocol/messages'
 import { animateBaseballWorld, buildBaseballWorld, updateScoreboard, type BaseballWorld } from './baseballWorld'
 import { animateGolfWorld, buildGolfWorld, golfHeight, type GolfWorld } from './golfWorld'
 import { applyHdri, getLibrary, loadAssets } from './assetLibrary'
-import { dressGolfer, makeAthlete, makeGradePass, makeHeldBat, makeHeldClub, placeGolferCap, poseGolferAddress, swingAthlete, type Athlete } from './fortniteLook'
+import { clearGrassNearBall, dressGolfer, makeAthlete, makeGradePass, makeHeldBat, makeHeldClub, placeGolferCap, poseGolferAddress, swingAthlete, type Athlete } from './fortniteLook'
 import { sparkTexture } from './pbr'
 
 export interface FlightPlayback {
   trajectory: TrajectoryPoint[]
   flightTime: number
+  totalYards?: number
+  marker?: string
   freezeAt?: number
   onLanded?: () => void
+}
+
+export interface BallRestState {
+  ballY: number
+  terrainY: number
+  restYards: number
+  totalYards: number
+  mode: SportMode
 }
 
 export class GameView {
@@ -37,6 +49,7 @@ export class GameView {
   private sparks: THREE.Points | null = null
   private fireworkMeshes: THREE.Mesh[] = []
   private capture = false
+  private captureBounce = false
   private lookTarget = new THREE.Vector3(0, 3.4, 42)
   private sparkMap: THREE.CanvasTexture
   private readonly canvas: HTMLCanvasElement
@@ -47,6 +60,13 @@ export class GameView {
   private golfer: Athlete
   private batter: Athlete
   private golferSwinging = false
+  private ballShadow: THREE.Mesh
+  private yardMarker: THREE.Sprite | null = null
+  private landingFx: THREE.Object3D[] = []
+  private holdUntil = 0
+  private lastBallY = 1
+  private apexTime = 0
+  private landingTime = 0
 
   static async create(canvas: HTMLCanvasElement, onProgress: (ratio: number, label: string) => void): Promise<GameView> {
     await loadAssets(onProgress)
@@ -55,7 +75,9 @@ export class GameView {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
-    this.capture = new URLSearchParams(window.location.search).has('capture')
+    const capture = new URLSearchParams(window.location.search).get('capture')
+    this.capture = capture === 'golf' || capture === 'baseball'
+    this.captureBounce = capture === 'bounce'
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
     this.renderer.setPixelRatio(1)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -97,6 +119,12 @@ export class GameView {
     bat.position.set(0.28, 1.05, 0.16)
     bat.scale.setScalar(1.25)
     this.batter.root.add(bat)
+    this.ballShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.28, 24),
+      new THREE.MeshBasicMaterial({ color: 0x102010, transparent: true, opacity: 0.38, depthWrite: false }),
+    )
+    this.ballShadow.rotation.x = -Math.PI / 2
+    this.ballShadow.visible = false
     this.placeAthletes()
     this.resize()
     this.setMode('golf')
@@ -113,6 +141,9 @@ export class GameView {
     scene.backgroundIntensity = mode === 'baseball' ? 1.18 : 1.16
     scene.environmentIntensity = mode === 'baseball' ? 1.05 : 1.0
     this.stopFlight()
+    this.landed = false
+    this.holdUntil = 0
+    this.activeScene().add(this.ballShadow)
     this.resetBall()
     this.resetCamera()
     this.baseball.celebrating = false
@@ -140,7 +171,14 @@ export class GameView {
     this.playing = true
     this.landed = false
     this.frozen = false
+    this.holdUntil = 0
+    this.lastBallY = 1
+    this.apexTime = playback.trajectory.reduce((best, point) => (point.y > best.y ? point : best), playback.trajectory[0]).t
+    this.landingTime = playback.trajectory.find((point) => point.t > this.apexTime && point.y <= 0.02)?.t ?? playback.flightTime
+    this.clearLandingFx()
+    this.hideYardMarker()
     this.clearTracer()
+    this.publishRest(null)
     this.resetCamera()
     this.burstSparks(this.mode === 'golf' ? 0x9be7ff : 0xffb15a)
     this.spawnShockwave()
@@ -196,8 +234,13 @@ export class GameView {
 
   private resetBall(): void {
     const ball = this.worldBall()
+    ball.scale.setScalar(1)
     if (this.mode === 'golf') ball.position.set(0, golfHeight(0, 0) + 0.48, 0.4)
     else ball.position.set(0, 0.98, 0.2)
+    this.ballShadow.visible = false
+    this.hideYardMarker()
+    this.clearLandingFx()
+    clearGrassNearBall(this.golf.grass, 0, 0, false)
     this.clearTracer()
   }
 
@@ -218,6 +261,179 @@ export class GameView {
     this.playback = null
   }
 
+  private groundY(point: TrajectoryPoint): number {
+    return this.mode === 'golf' ? golfHeight(point.z, point.x) : 0
+  }
+
+  private placeBall(point: TrajectoryPoint): void {
+    const ball = this.worldBall()
+    const radius = this.mode === 'golf' ? 0.11 : 0.08
+    const ground = this.groundY(point)
+    ball.position.set(point.z, ground + Math.max(point.y, 0) + radius, point.x)
+    const distance = this.camera.position.distanceTo(ball.position)
+    const scale = Math.max(1, (distance * 0.016) / radius)
+    ball.scale.setScalar(scale)
+    ball.position.y = ground + Math.max(point.y, 0) + radius * scale
+    ball.renderOrder = 4
+    const material = ball.material as THREE.MeshPhysicalMaterial
+    material.depthTest = true
+    this.ballShadow.position.set(ball.position.x, ground + 0.03, ball.position.z)
+    this.ballShadow.scale.setScalar(Math.max(1, scale * 0.9))
+    this.ballShadow.visible = true
+    if (this.mode === 'golf') clearGrassNearBall(this.golf.grass, ball.position.x, ball.position.z, true)
+    if (this.lastBallY > 0.12 && point.y <= 0.04 && this.playTime >= this.landingTime - 0.05) {
+      this.spawnLandingFx(ball.position, ground)
+      sounds.bounce()
+    }
+    this.lastBallY = point.y
+    const live = window as unknown as { __rangeShotLive?: { height: number; landed: boolean; resting: boolean } }
+    live.__rangeShotLive = {
+      height: point.y,
+      landed: this.playTime >= this.landingTime,
+      resting: this.landed,
+    }
+    if (this.yardMarker) {
+      const dist = this.camera.position.distanceTo(ball.position)
+      this.yardMarker.position.set(ball.position.x, ball.position.y + Math.max(1.6, dist * 0.045), ball.position.z)
+      this.yardMarker.scale.set(Math.max(6.4, dist * 0.22), Math.max(2, dist * 0.07), 1)
+    }
+  }
+
+  private spawnLandingFx(position: THREE.Vector3, ground: number): void {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.34, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0xf4f7ea,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    )
+    ring.rotation.x = -Math.PI / 2
+    ring.position.set(position.x, ground + 0.04, position.z)
+    ring.userData.life = 0.45
+    ring.userData.kind = 'ring'
+    this.activeScene().add(ring)
+    this.landingFx.push(ring)
+
+    const count = 46
+    const positions = new Float32Array(count * 3)
+    const velocities: THREE.Vector3[] = []
+    for (let i = 0; i < count; i += 1) {
+      positions[i * 3] = position.x
+      positions[i * 3 + 1] = ground + 0.08
+      positions[i * 3 + 2] = position.z
+      velocities.push(new THREE.Vector3((Math.random() - 0.5) * 3.2, 1.2 + Math.random() * 2.2, (Math.random() - 0.5) * 3.2))
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    const puff = new THREE.Points(
+      geometry,
+      new THREE.PointsMaterial({
+        map: this.sparkMap,
+        color: 0xf0e2c4,
+        size: 1.7,
+        transparent: true,
+        depthWrite: false,
+      }),
+    )
+    puff.userData.velocities = velocities
+    puff.userData.life = 0.55
+    puff.userData.kind = 'puff'
+    this.activeScene().add(puff)
+    this.landingFx.push(puff)
+  }
+
+  private tickLandingFx(dt: number): void {
+    this.landingFx = this.landingFx.filter((fx) => {
+      fx.userData.life -= dt
+      if (fx.userData.kind === 'ring' && fx instanceof THREE.Mesh) {
+        fx.scale.setScalar(1 + (0.45 - Math.max(fx.userData.life, 0)) * 6)
+        const mat = fx.material as THREE.MeshBasicMaterial
+        mat.opacity = Math.max(fx.userData.life, 0) * 1.8
+      }
+      if (fx.userData.kind === 'puff' && fx instanceof THREE.Points) {
+        const positions = fx.geometry.getAttribute('position') as THREE.BufferAttribute
+        const velocities = fx.userData.velocities as THREE.Vector3[]
+        for (let i = 0; i < velocities.length; i += 1) {
+          velocities[i].y -= 6 * dt
+          positions.setXYZ(
+            i,
+            positions.getX(i) + velocities[i].x * dt,
+            positions.getY(i) + velocities[i].y * dt,
+            positions.getZ(i) + velocities[i].z * dt,
+          )
+        }
+        positions.needsUpdate = true
+        const mat = fx.material as THREE.PointsMaterial
+        mat.opacity = Math.max(fx.userData.life, 0) * 1.6
+      }
+      if (fx.userData.life <= 0) {
+        this.activeScene().remove(fx)
+        if (fx instanceof THREE.Mesh || fx instanceof THREE.Points) fx.geometry.dispose()
+        return false
+      }
+      return true
+    })
+  }
+
+  private clearLandingFx(): void {
+    for (const fx of this.landingFx) {
+      this.golf.scene.remove(fx)
+      this.baseball.scene.remove(fx)
+    }
+    this.landingFx = []
+  }
+
+  private showYardMarker(point: TrajectoryPoint): void {
+    this.hideYardMarker()
+    const label = this.playback?.marker ?? `${Math.round(this.playback?.totalYards ?? metersToYards(point.x))} YDS`
+    const canvas = document.createElement('canvas')
+    canvas.width = 512
+    canvas.height = 160
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = 'rgba(8, 18, 28, 0.82)'
+    ctx.fillRect(16, 24, 480, 112)
+    ctx.fillStyle = '#f7fbff'
+    ctx.font = '700 72px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, 256, 82)
+    const texture = new THREE.CanvasTexture(canvas)
+    const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }))
+    const ball = this.worldBall()
+    const dist = this.camera.position.distanceTo(ball.position)
+    marker.scale.set(Math.max(6.4, dist * 0.22), Math.max(2, dist * 0.07), 1)
+    marker.position.set(ball.position.x, ball.position.y + Math.max(1.6, dist * 0.045), ball.position.z)
+    this.activeScene().add(marker)
+    this.yardMarker = marker
+  }
+
+  private hideYardMarker(): void {
+    if (!this.yardMarker) return
+    this.golf.scene.remove(this.yardMarker)
+    this.baseball.scene.remove(this.yardMarker)
+    this.yardMarker = null
+  }
+
+  private publishRest(point: TrajectoryPoint | null): void {
+    const host = window as unknown as { __rangeShotRest?: BallRestState | null }
+    if (!point) {
+      host.__rangeShotRest = null
+      return
+    }
+    const ball = this.worldBall()
+    host.__rangeShotRest = {
+      ballY: ball.position.y,
+      terrainY: this.groundY(point),
+      restYards: metersToYards(Math.max(point.x, 0)),
+      totalYards: this.playback?.totalYards ?? metersToYards(Math.max(point.x, 0)),
+      mode: this.mode,
+    }
+  }
+
   private clearTracer(): void {
     const tracer = this.worldTracer()
     while (tracer.children.length) {
@@ -228,10 +444,11 @@ export class GameView {
   }
 
   private updateTracer(points: TrajectoryPoint[], time: number): void {
-    const visible = points.filter((p) => p.t <= time && p.y >= 0)
+    const rolling = time >= this.landingTime
+    const visible = points.filter((p) => p.t <= time && p.y >= 0 && (!rolling || time - p.t <= 0.7))
     if (visible.length < 3) return
     this.clearTracer()
-    const raw = visible.map((p) => new THREE.Vector3(p.z, p.y + 0.28, p.x))
+    const raw = visible.map((p) => new THREE.Vector3(p.z, this.groundY(p) + p.y + 0.22, p.x))
     const curve = new THREE.CatmullRomCurve3(raw, false, 'centripetal', 0.35)
     const sampled = curve.getPoints(Math.min(180, Math.max(64, raw.length * 3)))
     const outer = this.mode === 'baseball' ? 0xff5a18 : 0x1ec8ff
@@ -318,17 +535,26 @@ export class GameView {
       this.camera.lookAt(this.lookTarget)
       return
     }
-    const behind = this.mode === 'baseball' ? 26 : landing ? 30 : 24
-    const height = (this.mode === 'baseball' ? 11 : 8.4) + Math.min(point.y * 0.1, 5)
+    const descending = this.playTime >= this.apexTime
+    const grounded = landing || this.playTime >= this.landingTime || this.holdUntil > 0
+    const behind = grounded ? 11 : descending ? 16 : this.mode === 'baseball' ? 26 : 24
+    const height = grounded
+      ? this.groundY(point) + 2.6
+      : (this.mode === 'baseball' ? 11 : 8.4) + Math.min(point.y * 0.1, 5)
     const desired = new THREE.Vector3(
-      this.mode === 'baseball' ? 5 : point.z * 0.12 + 10,
+      point.z + (this.mode === 'baseball' ? 4 : 6),
       height,
       point.x - behind,
     )
-    const look = new THREE.Vector3(point.z * 0.35, Math.max(point.y * 0.5, 2.8), point.x + 14)
-    const damp = 1 - Math.exp(-dt * 4.2)
-    this.camera.position.lerp(desired, damp)
-    this.lookTarget.lerp(look, damp)
+    const look = new THREE.Vector3(
+      point.z,
+      this.groundY(point) + Math.max(point.y * (grounded ? 0.35 : 0.5), grounded ? 0.6 : 2.8),
+      point.x + (grounded ? 2.5 : 14),
+    )
+    const damp = 1 - Math.exp(-dt * (grounded ? 7.5 : 4.2))
+    const catchUp = this.camera.position.distanceTo(desired) > 16 ? Math.max(damp, 0.28) : damp
+    this.camera.position.lerp(desired, catchUp)
+    this.lookTarget.lerp(look, Math.max(damp, catchUp))
     this.camera.lookAt(this.lookTarget)
   }
 
@@ -490,20 +716,38 @@ export class GameView {
         this.frozen = true
       }
       const point = sampleTrajectory(this.playback.trajectory, Math.min(this.playTime, duration))
-      const ball = this.worldBall()
-      ball.position.set(point.z, point.y + (this.mode === 'golf' ? 0.32 : 0.24), point.x)
+      this.placeBall(point)
       this.updateTracer(this.playback.trajectory, this.playTime)
-      const landing = this.playTime >= duration * 0.82
+      const landing = this.playTime >= this.landingTime
       this.followCamera(point, landing, dt)
+      if (this.captureBounce && landing && point.y > 0.28 && !this.frozen) {
+        this.playing = false
+        this.frozen = true
+        this.spawnLandingFx(this.worldBall().position, this.groundY(point))
+      }
       if (this.playTime >= duration && !this.landed && freezeAt === undefined) {
         this.landed = true
         this.playing = false
-        this.burstSparks(0xf4f1e4)
+        this.holdUntil = this.clock.elapsedTime + 2.4
+        this.showYardMarker(point)
+        this.publishRest(point)
+      }
+      if (this.landed && this.holdUntil > 0 && this.clock.elapsedTime >= this.holdUntil) {
+        this.holdUntil = 0
+        this.playback.onLanded?.()
+      }
+    } else if (this.landed && this.playback && this.holdUntil > 0) {
+      const point = this.playback.trajectory[this.playback.trajectory.length - 1]
+      this.placeBall(point)
+      this.followCamera(point, true, dt)
+      if (this.clock.elapsedTime >= this.holdUntil) {
+        this.holdUntil = 0
         this.playback.onLanded?.()
       }
     }
 
     this.tickBursts(dt)
+    this.tickLandingFx(dt)
     this.renderPass.scene = this.activeScene()
     this.composer.render()
   }

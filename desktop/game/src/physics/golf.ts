@@ -1,4 +1,5 @@
 import { integrateFlight, type TrajectoryPoint, type Vec3 } from './integrate'
+import { simulateBounceRoll } from './landing'
 import {
   clamp,
   degToRad,
@@ -164,7 +165,16 @@ export function flyGolf(input: GolfShotInput): GolfFlightResult {
   const carryYards = metersToYards(Math.max(flight.landing.x, 0))
   const offlineYards = metersToYards(flight.landing.z)
   const surface = golfSurface(carryYards, offlineYards)
-  const rolled = bounceAndRoll(flight.landing, flight.landingVelocity, input.club, surface)
+  const modeled = bounceAndRoll(flight.landing, flight.landingVelocity, input.club, surface)
+  const rolled = simulateBounceRoll({
+    landing: flight.landing,
+    landingVelocity: flight.landingVelocity,
+    surface,
+    club: input.club,
+    spinRpm,
+    targetTotalYards: modeled.totalYards,
+    targetOfflineYards: modeled.totalOfflineYards,
+  })
   const apexFeet = metersToFeet(flight.apexMeters)
   const resultBase = {
     carryYards,
@@ -175,9 +185,9 @@ export function flyGolf(input: GolfShotInput): GolfFlightResult {
 
   return {
     carryYards,
-    totalYards: rolled.totalYards,
+    totalYards: modeled.totalYards,
     offlineYards,
-    totalOfflineYards: rolled.totalOfflineYards,
+    totalOfflineYards: modeled.totalOfflineYards,
     apexFeet,
     ballSpeedMph: input.ballSpeedMph,
     launchAngleDeg: input.launchAngleDeg,
@@ -185,8 +195,8 @@ export function flyGolf(input: GolfShotInput): GolfFlightResult {
     spinRpm,
     surface,
     callout: golfCallout(resultBase),
-    trajectory: [...flight.trajectory, ...rolled.roll.slice(1)],
-    flightTime: rolled.roll[rolled.roll.length - 1]?.t ?? flight.flightTime,
+    trajectory: [...flight.trajectory, ...rolled.trajectory.slice(1)],
+    flightTime: rolled.rest.t,
     landing: flight.landing,
   }
 }

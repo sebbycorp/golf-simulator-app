@@ -99,6 +99,12 @@ test.describe('Range Shot desktop', () => {
       await expect(page.locator('.golf-hud')).toContainText('7 YDS R')
       await expect(page.locator('.callout')).toBeVisible({ timeout: 30_000 })
       await expect(page.locator('.banner')).toHaveText('PLACE A NEW BALL DOWN', { timeout: 30_000 })
+      const rest = await page.evaluate(() => {
+        return (window as unknown as { __rangeShotRest?: { ballY: number; terrainY: number; restYards: number; totalYards: number } }).__rangeShotRest
+      })
+      expect(rest).toBeTruthy()
+      expect(rest!.ballY).toBeGreaterThan(rest!.terrainY)
+      expect(Math.abs(rest!.restYards - rest!.totalYards)).toBeLessThan(1.5)
 
       tracker.sendShot({ type: 'shot', sport: 'golf', speedMph: 167, launchDeg: 11.2, sprayDeg: 1.4 })
       await expect(page.locator('.banner')).toHaveText(/TRACKING|PLACE A NEW BALL DOWN/)

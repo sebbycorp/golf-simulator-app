@@ -63,17 +63,21 @@ export function makeTallGrass(
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = { value: 0 }
     material.userData.shader = shader
+    shader.uniforms.uBall = { value: new THREE.Vector3(999, 0, 999) }
+    shader.uniforms.uClear = { value: 0 }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uBall;\nuniform float uClear;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         float sway = sin(uTime * 1.8 + instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.21);
         transformed.x += sway * 0.28 * uv.y;
-        transformed.z += cos(uTime * 1.35 + instanceMatrix[3].z * 0.27) * 0.16 * uv.y;`,
+        transformed.z += cos(uTime * 1.35 + instanceMatrix[3].z * 0.27) * 0.16 * uv.y;
+        float clear = uClear * (1.0 - smoothstep(0.7, 2.8, distance(vec2(instanceMatrix[3].x, instanceMatrix[3].z), uBall.xz)));
+        transformed.y *= mix(1.0, 0.06, clear);`,
       )
   }
-  material.customProgramCacheKey = () => 'fortnite-grass'
+  material.customProgramCacheKey = () => 'fortnite-grass-clear'
   const mesh = new THREE.InstancedMesh(bladeGeometry(), material, count)
   const dummy = new THREE.Object3D()
   for (let i = 0; i < count; i += 1) {
@@ -95,6 +99,15 @@ export function makeTallGrass(
 export function tickTallGrass(patch: GrassPatch, time: number): void {
   const shader = patch.material.userData.shader as { uniforms: { uTime: { value: number } } } | undefined
   if (shader) shader.uniforms.uTime.value = time
+}
+
+export function clearGrassNearBall(patch: GrassPatch, x: number, z: number, active: boolean): void {
+  const shader = patch.material.userData.shader as {
+    uniforms: { uBall: { value: THREE.Vector3 }; uClear: { value: number } }
+  } | undefined
+  if (!shader) return
+  shader.uniforms.uBall.value.set(x, 0, z)
+  shader.uniforms.uClear.value = active ? 1 : 0
 }
 
 export function makeBlobTree(height: number, pine: boolean): THREE.Group {

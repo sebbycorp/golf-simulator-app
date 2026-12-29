@@ -84,6 +84,8 @@ export default function App() {
     viewRef.current?.play({
       trajectory: result.trajectory,
       flightTime: result.flightTime,
+      totalYards: result.totalYards,
+      marker: `${result.totalYards.toFixed(0)} YDS`,
       freezeAt: capture === 'golf' ? 0.30 : undefined,
       onLanded: () => {
         flyingRef.current = false
@@ -127,6 +129,7 @@ export default function App() {
     viewRef.current?.play({
       trajectory: result.trajectory,
       flightTime: result.flightTime,
+      marker: `${result.projectedDistanceFt.toFixed(0)} FT`,
       freezeAt: capture === 'baseball' ? 0.46 : undefined,
       onLanded: () => {
         flyingRef.current = false

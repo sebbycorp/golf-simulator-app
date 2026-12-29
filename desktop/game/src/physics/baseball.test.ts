@@ -38,6 +38,9 @@ describe('baseball flight physics', () => {
     expect(shot.judgment).toBe('OUT')
     expect(shot.isOut).toBe(true)
     expect(shot.projectedDistanceFt).toBeLessThan(360)
+    expect(shot.trajectory.some((point) => point.t > shot.landing.t && point.y > 0.15)).toBe(true)
+    expect(shot.trajectory[shot.trajectory.length - 1].y).toBe(0)
+    expect(shot.flightTime).toBeGreaterThan(shot.landing.t)
   })
 
   it('increases projected distance with exit velocity', () => {
