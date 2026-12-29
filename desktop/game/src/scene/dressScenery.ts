@@ -222,8 +222,8 @@ export function dressBaseball(scene: THREE.Scene): CrowdRig {
   root.add(roof)
 
   const skyline = ['towerA', 'towerB', 'cityB', 'towerD', 'cityF', 'cityJ', 'towerC', 'cityC', 'towerE', 'cityG', 'cityA', 'cityH', 'cityD', 'cityE']
-  const walls = [0x8b9096, 0x8a4e42, 0x6d8494, 0x5c636c, 0x9aa1a8, 0x7a5348, 0x748898]
-  const roofs = [0x2c333c, 0x3e4752, 0x5a4038, 0x24303a]
+  const walls = [0xb7bcc2, 0xa45a4c, 0x7f9bb0, 0x8e959e, 0xc5c9ce, 0x9a6558, 0x8aa3b4]
+  const roofs = [0x3a424c, 0x4a5360, 0x6a4a42, 0x33404c]
   skyline.forEach((key, i) => {
     const angle = -0.72 + (i / (skyline.length - 1)) * 1.44
     const radius = feetToMeters(CF_FENCE_FT) + 62 + (i % 3) * 8

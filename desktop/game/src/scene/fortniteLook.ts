@@ -643,9 +643,9 @@ export function paintBuilding(root: THREE.Object3D, wall: number, roof: number):
       const next = material.clone()
       if ('color' in next && next.color instanceof THREE.Color) {
         const name = `${child.name} ${material.name}`.toLowerCase()
-        const useRoof = /roof|shingle|top/.test(name) || index % 5 === 0
+        const useRoof = /roof|shingle|top/.test(name) || (index > 0 && index % 5 === 0)
         next.color.set(useRoof ? roof : wall)
-        next.color.multiplyScalar(0.78)
+        next.color.multiplyScalar(0.9)
         if ('roughness' in next) next.roughness = Math.max(Number(next.roughness) || 0.7, 0.72)
         if ('emissive' in next && next.emissive instanceof THREE.Color) {
           next.emissive.set(0x000000)
