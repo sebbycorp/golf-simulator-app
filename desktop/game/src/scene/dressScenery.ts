@@ -69,7 +69,7 @@ export function dressGolf(scene: THREE.Scene): THREE.Group {
   const clubZ = 62
   const clubX = fairwayCenter(clubZ) + 30
   const clubhouse = placeModel('clubhouse', 14, new THREE.Vector3(clubX - 4, golfHeight(clubX, clubZ), clubZ - 6), Math.PI + 0.15)
-  paintBuilding(clubhouse, 0xf2c14e, 0x1f8a8a)
+  paintBuilding(clubhouse, 0xb7b1a6, 0x3e4752)
   root.add(clubhouse)
   const lodge = placeModel('lodge', 8, new THREE.Vector3(clubX + 16, golfHeight(clubX + 16, clubZ + 8), clubZ + 8), Math.PI + 0.2)
   paintBuilding(lodge, 0xe85d4c, 0x2f6fe0)
@@ -89,8 +89,8 @@ export interface CrowdRig {
   bases: THREE.Matrix4[][]
 }
 
-const SEAT_COLORS = [0xd23b32, 0x1f5fbf, 0xf0c43a, 0x1f8a4c, 0xe36b1e, 0x6d3cb5]
-const SHIRT_COLORS = [0xf2f2f2, 0xd7263d, 0x1d4e89, 0xf4c430, 0x2a9d8f, 0xf4a261, 0x111111, 0x7b2cbf]
+const SEAT_COLORS = [0x1b3a5f, 0x8d2f2a, 0x4d5560, 0x243044, 0x6d7380, 0x1f4f86]
+const SHIRT_COLORS = [0xf4f6f8, 0xb42332, 0x1b3a5f, 0x6d7380, 0x2f5f9a, 0x2a3038, 0xd9dee6, 0x8d2f3a]
 
 function placeArc(
   mesh: THREE.InstancedMesh,
@@ -145,7 +145,7 @@ export function dressBaseball(scene: THREE.Scene): CrowdRig {
       root.add(tread)
       const riser = new THREE.Mesh(
         new THREE.CylinderGeometry(radius - 0.5, radius - 0.5, deck.rise, 96, 1, true, thetaStart, thetaLength),
-        new THREE.MeshStandardMaterial({ color: 0xf0c43a, roughness: 0.7, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color: 0x3e4754, roughness: 0.78, side: THREE.DoubleSide }),
       )
       riser.position.y = y - deck.rise * 0.5
       root.add(riser)
@@ -222,8 +222,8 @@ export function dressBaseball(scene: THREE.Scene): CrowdRig {
   root.add(roof)
 
   const skyline = ['towerA', 'towerB', 'cityB', 'towerD', 'cityF', 'cityJ', 'towerC', 'cityC', 'towerE', 'cityG', 'cityA', 'cityH', 'cityD', 'cityE']
-  const walls = [0xe23b32, 0x1f6fe0, 0xf0c43a, 0x1f9a4c, 0xff7a1a, 0x7a3cff, 0x1f8a8a]
-  const roofs = [0x1a3048, 0xf4f1e4, 0x8d2f2a, 0x123044]
+  const walls = [0xb7bcc2, 0xa45a4c, 0x7f9bb0, 0x8e959e, 0xc5c9ce, 0x9a6558, 0x8aa3b4]
+  const roofs = [0x3a424c, 0x4a5360, 0x6a4a42, 0x33404c]
   skyline.forEach((key, i) => {
     const angle = -0.72 + (i / (skyline.length - 1)) * 1.44
     const radius = feetToMeters(CF_FENCE_FT) + 62 + (i % 3) * 8

@@ -161,15 +161,16 @@ export class GameView {
   private applyLook(): void {
     const high = this.quality === 'high'
     const baseball = this.mode === 'baseball'
-    this.renderer.toneMappingExposure = high ? (baseball ? 1.09 : 1.07) : baseball ? 1.08 : 1.06
-    this.bloom.strength = high ? (baseball ? 0.14 : 0.12) : baseball ? 0.1 : 0.08
-    this.bloom.threshold = high ? 0.92 : 0.96
-    this.bloom.radius = high ? 0.4 : 0.35
-    this.grade.uniforms.uSat.value = high ? 1.38 : 1.34
-    this.grade.uniforms.uContrast.value = high ? 1.12 : 1.1
+    this.renderer.toneMappingExposure = high ? (baseball ? 0.94 : 0.96) : baseball ? 0.9 : 0.92
+    this.bloom.strength = high ? (baseball ? 0.06 : 0.05) : baseball ? 0.04 : 0.035
+    this.bloom.threshold = high ? 0.97 : 0.985
+    this.bloom.radius = high ? 0.32 : 0.28
+    this.grade.uniforms.uSat.value = high ? 1.1 : 1.06
+    this.grade.uniforms.uContrast.value = high ? 1.14 : 1.12
+    this.grade.uniforms.uCool.value = 1
     const scene = baseball ? this.baseball.scene : this.golf.scene
-    scene.backgroundIntensity = high ? 1.22 : baseball ? 1.18 : 1.16
-    scene.environmentIntensity = high ? 1.08 : baseball ? 1.05 : 1.0
+    scene.backgroundIntensity = high ? 0.98 : baseball ? 0.92 : 0.94
+    scene.environmentIntensity = high ? 0.82 : baseball ? 0.74 : 0.76
     if (scene.fog instanceof THREE.Fog) {
       scene.fog.near = high ? (baseball ? 200 : 210) : baseball ? 260 : 280
       scene.fog.far = high ? (baseball ? 720 : 760) : baseball ? 780 : 820

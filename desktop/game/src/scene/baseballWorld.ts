@@ -57,7 +57,7 @@ export function updateScoreboard(mesh: THREE.Mesh, text: string, flash = ''): vo
   material.map = map
   material.emissiveMap = map
   material.emissive = new THREE.Color(0xffffff)
-  material.emissiveIntensity = 0.55
+  material.emissiveIntensity = 0.18
   material.needsUpdate = true
 }
 
@@ -73,14 +73,14 @@ function makeFloodlight(x: number, z: number): THREE.Group {
   bank.position.set(0, 24.2, 0.4)
   group.add(bank)
   for (let i = 0; i < 6; i += 1) {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), glow(0xfff4d2, 3.2))
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), glow(0xe7eef6, 0.8))
     lamp.position.set(-1.6 + (i % 3) * 1.6, 23.8 + Math.floor(i / 3) * 0.7, 0.7)
     group.add(lamp)
   }
   const beam = new THREE.Mesh(
     new THREE.ConeGeometry(8.5, 22, 28, 1, true),
     new THREE.MeshBasicMaterial({
-      color: 0xfff1c8,
+      color: 0xe7eef6,
       transparent: true,
       opacity: 0.16,
       side: THREE.DoubleSide,
@@ -91,7 +91,7 @@ function makeFloodlight(x: number, z: number): THREE.Group {
   beam.position.set(0, 13.2, 5)
   beam.rotation.x = Math.PI
   group.add(beam)
-  const spot = new THREE.SpotLight(0xfff4dc, 90, 160, 0.5, 0.4, 1.1)
+  const spot = new THREE.SpotLight(0xf4f7fb, 28, 160, 0.5, 0.4, 1.1)
   spot.position.set(0, 24, 0.6)
   spot.target.position.set(0, 0, 18)
   group.add(spot)
@@ -155,13 +155,13 @@ export function buildBaseballWorld(): BaseballWorld {
   scene.fog = new THREE.Fog(0xc8e7ff, 260, 780)
   addLights(scene, false)
 
-  const grassMat = surface('grass', 42, { color: 0x6ecf3a })
+  const grassMat = surface('grass', 42, { color: 0x4f9a45 })
   grassMat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
       float stripe = step(0.5, fract(vMapUv.y * 16.0));
-      diffuseColor.rgb *= mix(vec3(0.72, 0.9, 0.62), vec3(1.08, 1.16, 0.92), stripe);`,
+      diffuseColor.rgb *= mix(vec3(0.78, 0.88, 0.74), vec3(0.96, 1.02, 0.9), stripe);`,
     )
   }
   const grass = shadowed(

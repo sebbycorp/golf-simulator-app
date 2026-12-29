@@ -36,11 +36,11 @@ function bladeGeometry(): THREE.BufferGeometry {
     )
     uvs.push(0, 0, 1, 0, 1, 0.55, 0, 0.55, 0.5, 1)
     colors.push(
-      0.28, 0.58, 0.06,
-      0.28, 0.58, 0.06,
-      0.62, 0.86, 0.1,
-      0.62, 0.86, 0.1,
-      0.95, 0.98, 0.22,
+      0.16, 0.38, 0.12,
+      0.16, 0.38, 0.12,
+      0.28, 0.52, 0.18,
+      0.28, 0.52, 0.18,
+      0.38, 0.58, 0.24,
     )
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3, base + 3, base + 2, base + 4)
   }
@@ -114,7 +114,7 @@ export function makeBlobTree(height: number, pine: boolean): THREE.Group {
   const group = new THREE.Group()
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(height * 0.05, height * 0.085, height * 0.46, 8),
-    new THREE.MeshLambertMaterial({ color: 0x8a4e28 }),
+    new THREE.MeshLambertMaterial({ color: 0x4a3426 }),
   )
   trunk.position.y = height * 0.23
   trunk.castShadow = true
@@ -643,8 +643,10 @@ export function paintBuilding(root: THREE.Object3D, wall: number, roof: number):
       const next = material.clone()
       if ('color' in next && next.color instanceof THREE.Color) {
         const name = `${child.name} ${material.name}`.toLowerCase()
-        const useRoof = /roof|shingle|top/.test(name) || index % 5 === 0
+        const useRoof = /roof|shingle|top/.test(name) || (index > 0 && index % 5 === 0)
         next.color.set(useRoof ? roof : wall)
+        next.color.multiplyScalar(0.9)
+        if ('roughness' in next) next.roughness = Math.max(Number(next.roughness) || 0.7, 0.72)
         if ('emissive' in next && next.emissive instanceof THREE.Color) {
           next.emissive.set(0x000000)
           if ('emissiveIntensity' in next) next.emissiveIntensity = 0
@@ -662,8 +664,9 @@ export function makeGradePass(): ShaderPass {
   return new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
-      uSat: { value: 1.34 },
-      uContrast: { value: 1.1 },
+      uSat: { value: 1.08 },
+      uContrast: { value: 1.12 },
+      uCool: { value: 1 },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -676,9 +679,16 @@ export function makeGradePass(): ShaderPass {
       uniform sampler2D tDiffuse;
       uniform float uSat;
       uniform float uContrast;
+      uniform float uCool;
       varying vec2 vUv;
       void main() {
         vec4 color = texture2D(tDiffuse, vUv);
+        color.rgb *= mix(vec3(1.0), vec3(0.96, 0.985, 1.035), uCool);
+        float yellow = max(min(color.r, color.g) - color.b, 0.0);
+        color.r -= yellow * 0.16;
+        color.g -= yellow * 0.08;
+        float green = max(color.g - max(color.r, color.b), 0.0);
+        color.g -= green * 0.1;
         float luma = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
         color.rgb = mix(vec3(luma), color.rgb, uSat);
         color.rgb = (color.rgb - 0.5) * uContrast + 0.5;
