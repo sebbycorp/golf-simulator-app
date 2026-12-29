@@ -3,7 +3,7 @@ import { CF_FENCE_FT, LF_FENCE_FT, RF_FENCE_FT } from '../physics/baseball'
 import { feetToMeters } from '../physics/units'
 import { bounceCrowd, dressBaseball, type CrowdRig } from './dressScenery'
 import { textureSet } from './assetLibrary'
-import { makeBlobTree, makeTallGrass, placeCliff, tickTallGrass, type GrassPatch } from './fortniteLook'
+import { makeBlobTree, placeCliff } from './fortniteLook'
 import {
   adBoard,
   addLights,
@@ -22,7 +22,6 @@ export interface BaseballWorld {
   crowd: THREE.InstancedMesh
   mixers: THREE.AnimationMixer[]
   crowdRig: CrowdRig
-  tallGrass: GrassPatch
   celebrating: boolean
 }
 
@@ -456,13 +455,6 @@ export function buildBaseballWorld(): BaseballWorld {
   const tracer = new THREE.Group()
   scene.add(tracer)
 
-  const tallGrass = makeTallGrass(1400, (i) => {
-    const side = i % 2 === 0 ? -1 : 1
-    const x = side * (7.2 + ((i * 11) % 90) / 7)
-    const z = -10 + ((i * 7) % 110) * 0.18
-    return { x, y: 0.02, z, scale: 1.1 + (i % 4) * 0.1, yaw: i * 0.6 }
-  })
-  scene.add(tallGrass.mesh)
   for (let i = 0; i < 12; i += 1) {
     const side = i % 2 === 0 ? -1 : 1
     const tree = makeBlobTree(12 + (i % 4), i % 2 === 0)
@@ -471,10 +463,9 @@ export function buildBaseballWorld(): BaseballWorld {
     scene.add(placeCliff(side * 88, -1, 28 + i * 12, 18 + (i % 3) * 2, side * 0.5))
   }
 
-  return { scene, ball, tracer, scoreboard, clouds, crowd, mixers: dressed.mixers, crowdRig: dressed, tallGrass, celebrating: false }
+  return { scene, ball, tracer, scoreboard, clouds, crowd, mixers: dressed.mixers, crowdRig: dressed, celebrating: false }
 }
 
 export function animateBaseballWorld(world: BaseballWorld, time: number): void {
   bounceCrowd(world.crowdRig, time, world.celebrating)
-  tickTallGrass(world.tallGrass, time)
 }

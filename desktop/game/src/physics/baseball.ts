@@ -1,4 +1,5 @@
 import { integrateFlight, sampleTrajectory, type TrajectoryPoint, type Vec3 } from './integrate'
+import { simulateBounceRoll } from './landing'
 import { clamp, degToRad, feetToMeters, metersToFeet, mphToMps } from './units'
 
 export type BaseballJudgment = 'HOME RUN' | 'FOUL' | 'WARNING TRACK' | 'OUT'
@@ -101,6 +102,18 @@ export function flyBaseball(input: BaseballShotInput): BaseballFlightResult {
     judgment = 'OUT'
   }
 
+  const landsInField = judgment !== 'HOME RUN'
+  const grounded = landsInField
+    ? simulateBounceRoll({
+        landing: flight.landing,
+        landingVelocity: flight.landingVelocity,
+        surface: Math.hypot(flight.landing.x, flight.landing.z) < feetToMeters(95) ? 'dirt' : 'grass',
+        spinRpm,
+      })
+    : null
+  const trajectory = grounded ? [...flight.trajectory, ...grounded.trajectory.slice(1)] : flight.trajectory
+  const flightTime = grounded ? grounded.rest.t : flight.flightTime
+
   return {
     exitVelocityMph: input.exitVelocityMph,
     launchAngleDeg: input.launchAngleDeg,
@@ -110,8 +123,8 @@ export function flyBaseball(input: BaseballShotInput): BaseballFlightResult {
     judgment,
     callout: baseballCallout(judgment, projectedDistanceFt),
     isOut: judgment === 'OUT' || judgment === 'WARNING TRACK',
-    trajectory: flight.trajectory,
-    flightTime: flight.flightTime,
+    trajectory,
+    flightTime,
     landing: flight.landing,
     fenceDistanceFt: fenceFt,
   }

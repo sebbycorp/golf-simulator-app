@@ -315,7 +315,9 @@ export function buildGolfWorld(): GolfWorld {
   const ball = shadowed(new THREE.Mesh(
     new THREE.SphereGeometry(0.11, 32, 24),
     new THREE.MeshPhysicalMaterial({
-      color: 0xf2d200,
+      color: 0xf7fbff,
+      emissive: 0x1a2430,
+      emissiveIntensity: 0.18,
       roughness: 0.32,
       metalness: 0.02,
       clearcoat: 0.55,
