@@ -33,6 +33,7 @@ function formatOffline(yards: number): string {
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const mapRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<GameView | null>(null)
   const trackerRef = useRef<TrackerClient | null>(null)
   const modeRef = useRef<SportMode>('golf')
@@ -58,6 +59,9 @@ export default function App() {
   const [derby, setDerby] = useState<DerbyState>(createDerbyState(1))
   const [sliders, setSliders] = useState(defaultSliders('golf'))
   const [titleOpen, setTitleOpen] = useState(true)
+  const [loadLabel, setLoadLabel] = useState('Loading course assets')
+  const [loadRatio, setLoadRatio] = useState(0)
+  const [ready, setReady] = useState(false)
 
   modeRef.current = mode
   clubRef.current = club
@@ -117,6 +121,9 @@ export default function App() {
     viewRef.current?.setScoreboard(
       `HR ${derbyRef.current.homeRuns}    OUTS ${derbyRef.current.outs}/10\nEXIT ${result.exitVelocityMph.toFixed(0)} MPH    DIST ${result.projectedDistanceFt.toFixed(0)} FT`,
     )
+    if (capture === 'baseball' && result.judgment === 'HOME RUN') {
+      viewRef.current?.burstCelebration()
+    }
     viewRef.current?.play({
       trajectory: result.trajectory,
       flightTime: result.flightTime,
@@ -153,10 +160,22 @@ export default function App() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const view = new GameView(canvas)
-    viewRef.current = view
-    const onResize = () => view.resize()
+    let view: GameView | null = null
+    let disposed = false
+    const onResize = () => view?.resize()
     window.addEventListener('resize', onResize)
+    void GameView.create(canvas, (ratio, label) => {
+      setLoadRatio(ratio)
+      setLoadLabel(label)
+    }).then((created) => {
+      if (disposed) {
+        created.dispose()
+        return
+      }
+      view = created
+      viewRef.current = created
+      setReady(true)
+    })
 
     const tracker = new TrackerClient({
       onConnection: (isConnected) => {
@@ -186,26 +205,31 @@ export default function App() {
 
     const params = new URLSearchParams(window.location.search)
     const capture = params.get('capture')
-    if (capture === 'golf' || capture === 'baseball') {
+    const startCapture = () => {
+      if (capture !== 'golf' && capture !== 'baseball') return
       setTitleOpen(false)
       setDemoOpen(false)
       if (capture === 'baseball') {
         setMode('baseball')
-        view.setMode('baseball')
+        viewRef.current?.setMode('baseball')
       }
       window.setTimeout(() => {
-        if (capture === 'golf') {
-          fireGolf(167, 11.2, 1.4, 'Driver')
-        } else {
-          fireBaseball(109, 29, 1)
-        }
-      }, 1200)
+        if (capture === 'golf') fireGolf(167, 11.2, 1.4, 'Driver')
+        else fireBaseball(109, 29, 1)
+      }, 800)
     }
+    const waitForView = window.setInterval(() => {
+      if (!viewRef.current) return
+      window.clearInterval(waitForView)
+      startCapture()
+    }, 100)
 
     return () => {
+      disposed = true
+      window.clearInterval(waitForView)
       window.removeEventListener('resize', onResize)
       tracker.disconnect()
-      view.dispose()
+      view?.dispose()
     }
   }, [fireBaseball, fireGolf])
 
@@ -234,6 +258,50 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [fireCurrent])
 
+  useEffect(() => {
+    let raf = 0
+    const draw = () => {
+      const canvas = mapRef.current
+      const view = viewRef.current
+      const ctx = canvas?.getContext('2d')
+      if (canvas && view && ctx) {
+        const mark = view.ballMarker()
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        ctx.fillStyle = 'rgba(18, 48, 28, 0.82)'
+        ctx.beginPath()
+        ctx.arc(74, 74, 68, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = '#f4f7fb'
+        ctx.lineWidth = 3
+        ctx.stroke()
+        if (mark.mode === 'golf') {
+          ctx.fillStyle = '#7dcc4a'
+          ctx.fillRect(58, 12, 32, 124)
+          ctx.fillStyle = '#f2f2f2'
+          ctx.fillRect(70, 16, 8, 8)
+        } else {
+          ctx.strokeStyle = '#f4f7fb'
+          ctx.beginPath()
+          ctx.moveTo(74, 118)
+          ctx.lineTo(118, 74)
+          ctx.lineTo(74, 28)
+          ctx.lineTo(30, 74)
+          ctx.closePath()
+          ctx.stroke()
+        }
+        const px = mark.mode === 'golf' ? 74 + mark.x * 1.4 : 74 + mark.x * 0.35
+        const py = mark.mode === 'golf' ? 120 - mark.z * 0.32 : 118 - mark.z * 0.35
+        ctx.fillStyle = '#ffe14a'
+        ctx.beginPath()
+        ctx.arc(px, py, 4, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      raf = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => cancelAnimationFrame(raf)
+  }, [ready])
+
   const cameraLabel = connected ? cameras : 'DEMO MODE'
   const lockLabel = connected ? ballLock : 'PLACE BALL'
 
@@ -243,6 +311,14 @@ export default function App() {
   return (
     <div className="app">
       <canvas ref={canvasRef} className="stage" />
+      <canvas ref={mapRef} className="minimap" width={148} height={148} />
+      {!ready && (
+        <div className="loading-screen">
+          <strong>RANGE SHOT</strong>
+          <span>{loadLabel}</span>
+          <div className="loading-bar"><i style={{ width: `${Math.round(loadRatio * 100)}%` }} /></div>
+        </div>
+      )}
 
       <header className="topbar">
         <div className="brand">

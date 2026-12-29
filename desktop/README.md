@@ -93,9 +93,30 @@ Golf needs a stationary ball lock (~0.4 s) so a hand placing the ball is ignored
 
 If the tracker is offline, the game stays in **DEMO MODE**. Open the demo panel, pick a preset or drag Speed / Launch / Spray, then click **FIRE SHOT** or press **Space**.
 
-## Tests
+## How to test
+
+One command runs the game build, Vitest, tracker pytest, and Playwright end-to-end tests:
+
+```bash
+cd desktop
+chmod +x test-all.sh
+./test-all.sh
+```
+
+Windows:
+
+```bat
+cd desktop
+test-all.bat
+```
+
+The script prints PASS or FAIL for each suite and a final summary. Playwright writes mode screenshots to `desktop/game/e2e/artifacts/`.
+
+Individual suites:
 
 ```bash
 cd desktop/game && npm test
+cd desktop/game && npm run test:e2e
 cd desktop/tracker && python3 -m pytest -q
 ```
+
