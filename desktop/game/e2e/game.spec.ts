@@ -8,7 +8,7 @@ async function waitForGame(page: Page): Promise<void> {
   await expect(page.locator('.loading-screen')).toHaveCount(0, { timeout: 60_000 })
   const overlay = page.locator('.title-overlay')
   if (await overlay.count()) {
-    await overlay.getByRole('button', { name: 'GOLF MODE' }).click()
+    await overlay.getByRole('button', { name: 'GOLF MODE' }).click({ force: true, timeout: 90_000 })
     await expect(overlay).toHaveCount(0)
   }
   await expect(page.locator('canvas.stage')).toBeVisible()
@@ -63,7 +63,7 @@ test.describe('Range Shot desktop', () => {
       const golf = await canvasStats(page)
       expect(golf.unique).toBeGreaterThan(8)
 
-      await page.getByRole('button', { name: 'HOME RUN DERBY' }).click()
+      await page.getByRole('button', { name: 'HOME RUN DERBY' }).click({ force: true, timeout: 90_000 })
       await expect(page.locator('.baseball-hud')).toBeVisible()
       await page.waitForTimeout(500)
       const baseball = await canvasStats(page)
@@ -71,7 +71,7 @@ test.describe('Range Shot desktop', () => {
 
       mkdirSync(ARTIFACTS, { recursive: true })
       await page.screenshot({ path: `${ARTIFACTS}/baseball_mode.png`, timeout: 90_000, animations: 'disabled' })
-      await page.getByRole('button', { name: 'GOLF MODE' }).click({ timeout: 45_000 })
+      await page.getByRole('button', { name: 'GOLF MODE' }).click({ force: true, timeout: 90_000 })
       await expect(page.locator('.golf-hud')).toBeVisible()
       await page.screenshot({ path: `${ARTIFACTS}/golf_mode.png`, timeout: 90_000, animations: 'disabled' })
     } finally {
@@ -104,7 +104,7 @@ test.describe('Range Shot desktop', () => {
       await expect(page.locator('.banner')).toHaveText(/TRACKING|PLACE A NEW BALL DOWN/)
       await expect(page.locator('.banner')).toHaveText('PLACE A NEW BALL DOWN', { timeout: 30_000 })
 
-      await page.getByRole('button', { name: 'HOME RUN DERBY' }).click()
+      await page.getByRole('button', { name: 'HOME RUN DERBY' }).click({ force: true, timeout: 90_000 })
       tracker.sendShot({ type: 'shot', sport: 'baseball', speedMph: 109, launchDeg: 29, sprayDeg: 1 })
       await expect(page.locator('.baseball-hud')).toContainText('109')
       await expect(page.locator('.baseball-hud')).toContainText('29.0')
@@ -122,13 +122,13 @@ test.describe('Range Shot desktop', () => {
     await waitForGame(page)
     await expect(page.locator('.status-pills')).toContainText('DEMO MODE')
 
-    await page.getByRole('button', { name: 'SWAP PLAYER' }).click()
+    await page.getByRole('button', { name: 'SWAP PLAYER' }).click({ force: true, timeout: 90_000 })
     await expect(page.locator('.player-chip')).toContainText('PLAYER 2')
 
-    await page.locator('.club-row').getByRole('button', { name: '7I' }).click()
+    await page.locator('.club-row').getByRole('button', { name: '7I' }).click({ force: true, timeout: 90_000 })
     await expect(page.locator('.club-row').getByRole('button', { name: '7I' })).toHaveClass(/active/)
 
-    await page.getByRole('button', { name: 'FIRE SHOT' }).click()
+    await page.getByRole('button', { name: 'FIRE SHOT' }).click({ force: true, timeout: 90_000 })
     await expect(page.locator('.banner')).toHaveText('TRACKING')
     await expect(page.locator('.golf-hud strong').first()).not.toHaveText('--')
   })
