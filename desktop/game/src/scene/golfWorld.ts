@@ -152,7 +152,7 @@ function makeFairwayMaterial(): THREE.MeshStandardMaterial {
         float grain = sin(vFairwayWorld.x * 1.35 + vFairwayWorld.z * 0.42) * cos(vFairwayWorld.z * 1.15);
         float lateral = abs(vFairwayWorld.x - sin(vFairwayWorld.z * 0.011) * 7.2);
         float edge = 1.0 - smoothstep(13.6, 17.6, lateral);
-        diffuseColor.rgb *= mix(vec3(0.58, 0.74, 0.46), vec3(1.05, 1.12, 0.82), stripe);
+        diffuseColor.rgb *= mix(vec3(0.7, 0.82, 0.66), vec3(0.92, 1.0, 0.86), stripe);
         diffuseColor.rgb *= 0.97 + macro * 0.06 + grain * 0.03;
         diffuseColor.rgb *= mix(0.8, 1.0, edge);`,
       )
@@ -254,10 +254,10 @@ export function buildGolfWorld(): GolfWorld {
 
 
   const teeY = golfHeight(0, 0)
-  const tee = shadowed(new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.42, 7.2), surface('grass', 2, { color: 0x62c448 })))
+  const tee = shadowed(new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.42, 7.2), surface('grass', 2, { color: 0x4e8f46 })))
   tee.position.set(0, teeY + 0.22, 0)
   scene.add(tee)
-  const teeDeck = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.12, 5.4), surface('grass', 1.6, { color: 0x74d056 })))
+  const teeDeck = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.12, 5.4), surface('grass', 1.6, { color: 0x5a9a4e })))
   teeDeck.position.set(0, teeY + 0.46, 0.1)
   scene.add(teeDeck)
   const markers: Array<[number, number]> = [
@@ -462,7 +462,7 @@ function dressFortniteGolf(scene: THREE.Scene): void {
   for (let i = 0; i < 10; i += 1) {
     const hill = new THREE.Mesh(
       new THREE.SphereGeometry(18 + (i % 3) * 5, 18, 12),
-      new THREE.MeshLambertMaterial({ color: i % 2 === 0 ? 0x4caf3c : 0x6bc24a }),
+      new THREE.MeshLambertMaterial({ color: i % 2 === 0 ? 0x3d7a38 : 0x4d8a42 }),
     )
     const side = i < 5 ? -1 : 1
     const x = side * (52 + (i % 5) * 10)

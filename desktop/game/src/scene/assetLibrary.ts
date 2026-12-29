@@ -293,7 +293,7 @@ export function applyHdri(renderer: THREE.WebGLRenderer, scene: THREE.Scene, hdr
   const env = pmrem.fromEquirectangular(hdri).texture
   scene.environment = env
   scene.background = hdri
-  scene.environmentIntensity = 1.05
-  scene.backgroundIntensity = 1.18
+  scene.environmentIntensity = 0.76
+  scene.backgroundIntensity = 0.94
   pmrem.dispose()
 }

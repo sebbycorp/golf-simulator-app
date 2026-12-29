@@ -128,12 +128,12 @@ export function shadowed(mesh: THREE.Mesh, cast = true, receive = true): THREE.M
 
 export function addLights(scene: THREE.Scene, twilight = false): THREE.DirectionalLight {
   scene.add(new THREE.HemisphereLight(
-    twilight ? 0x8aa4ff : 0x9fd4ff,
-    twilight ? 0x2a2418 : 0x6aaa48,
-    twilight ? 0.95 : 0.95,
+    twilight ? 0x8aa4ff : 0xc5d8ea,
+    twilight ? 0x2a2418 : 0x4d5c48,
+    twilight ? 0.7 : 0.52,
   ))
-  scene.add(new THREE.AmbientLight(twilight ? 0xfff1d2 : 0xfff1d2, twilight ? 0.38 : 0.42))
-  const sun = new THREE.DirectionalLight(twilight ? 0xfff0c8 : 0xffe2a8, twilight ? 3.1 : 3.8)
+  scene.add(new THREE.AmbientLight(twilight ? 0xe7eef6 : 0xf3f6f8, twilight ? 0.22 : 0.2))
+  const sun = new THREE.DirectionalLight(twilight ? 0xf4f1ea : 0xfff8f2, twilight ? 2.4 : 2.55)
   sun.position.set(twilight ? 48 : -46, twilight ? 58 : 72, twilight ? -28 : -22)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
@@ -201,9 +201,9 @@ export function makeCloud(seed = 1): THREE.Group {
   const group = new THREE.Group()
   const puff = (x: number, y: number, z: number, r: number, top: boolean) => {
     const material = new THREE.MeshStandardMaterial({
-      color: top ? 0xfff6ea : 0xc5d4f4,
-      emissive: top ? 0xffe7c8 : 0x8aa4d8,
-      emissiveIntensity: top ? 0.28 : 0.12,
+      color: top ? 0xf4f7fb : 0xc5d4f4,
+      emissive: top ? 0xd5dee8 : 0x8aa4d8,
+      emissiveIntensity: top ? 0.08 : 0.06,
       roughness: 1,
       metalness: 0,
     })
