@@ -1,6 +1,6 @@
 import type { GolfClub, GolfSurface } from './golf'
 import type { TrajectoryPoint, Vec3 } from './integrate'
-import { metersToYards, radToDeg, yardsToMeters } from './units'
+import { metersToYards, radToDeg } from './units'
 
 export type LandingSurface = GolfSurface | 'grass' | 'dirt'
 
@@ -10,8 +10,6 @@ export interface BounceRollInput {
   surface: LandingSurface
   club?: GolfClub
   spinRpm?: number
-  targetTotalYards?: number
-  targetOfflineYards?: number
 }
 
 export interface BounceRollResult {
@@ -23,23 +21,23 @@ export interface BounceRollResult {
 }
 
 const SURFACE_RESTITUTION: Record<LandingSurface, number> = {
-  fairway: 0.4,
+  fairway: 0.42,
   tee: 0.38,
-  green: 0.34,
-  rough: 0.22,
-  bunker: 0.08,
+  green: 0.32,
+  rough: 0.2,
+  bunker: 0.07,
   grass: 0.4,
   dirt: 0.28,
 }
 
 const SURFACE_FRICTION: Record<LandingSurface, number> = {
-  fairway: 3.4,
-  tee: 3.8,
-  green: 4.6,
-  rough: 7.2,
-  bunker: 14,
-  grass: 4.2,
-  dirt: 5.4,
+  fairway: 6.4,
+  tee: 6.8,
+  green: 4.2,
+  rough: 11.5,
+  bunker: 18,
+  grass: 7.2,
+  dirt: 8.4,
 }
 
 export function descentAngleDeg(velocity: Vec3): number {
@@ -57,6 +55,7 @@ export function landingRestitution(input: {
   const steep = input.descentAngleDeg >= 40
   const highSpin = (input.spinRpm ?? 0) >= 7000
   const wedge = input.club === 'PW' || input.club === '7I'
+  if (input.surface === 'green' && steep && highSpin) return 0.08
   if (steep && highSpin && wedge) return Math.min(restitution, 0.1)
   if (steep && highSpin) restitution *= 0.55
   else if (steep) restitution *= 0.78
@@ -83,6 +82,17 @@ export function simulateBounceRoll(input: BounceRollInput): BounceRollResult {
   let bounces = 0
   const dt = 0.016
   const maxHops = restitution < 0.16 ? 2 : 3
+  const spin = input.spinRpm ?? 0
+
+  if (input.surface === 'green' && spin >= 6500 && angle >= 38) {
+    const check = Math.min(0.55, (spin - 5000) / 9000)
+    vx *= 1 - check
+    vz *= 1 - check
+    if (spin >= 8500 && Math.hypot(vx, vz) < 8) {
+      vx *= -0.18
+      vz *= -0.18
+    }
+  }
 
   while (bounces < maxHops && trajectory.length < 360) {
     vy -= 9.80665 * dt
@@ -94,8 +104,9 @@ export function simulateBounceRoll(input: BounceRollInput): BounceRollResult {
       y = 0
       bounces += 1
       vy = Math.abs(vy) * restitution * 0.72
-      vx *= 0.78
-      vz *= 0.78
+      const bite = input.surface === 'green' ? 0.62 : input.surface === 'bunker' ? 0.35 : 0.78
+      vx *= bite
+      vz *= bite
       trajectory.push({ t, x, y: 0, z })
       if (vy <= 0.7) break
       continue
@@ -105,8 +116,9 @@ export function simulateBounceRoll(input: BounceRollInput): BounceRollResult {
 
   y = 0
   let speed = Math.hypot(vx, vz)
-  while (speed > 0.35 && trajectory.length < 900) {
-    const drop = Math.min(speed, friction * dt)
+  const rollFriction = input.surface === 'green' && spin >= 7000 ? friction + 1.8 : friction
+  while (speed > 0.28 && trajectory.length < 900) {
+    const drop = Math.min(speed, rollFriction * dt)
     const scale = (speed - drop) / speed
     vx *= scale
     vz *= scale
@@ -117,10 +129,6 @@ export function simulateBounceRoll(input: BounceRollInput): BounceRollResult {
     trajectory.push({ t, x, y: 0, z })
   }
 
-  if (input.targetTotalYards !== undefined) {
-    fitRest(trajectory, input.landing, input.targetTotalYards, input.targetOfflineYards)
-  }
-
   const rest = trajectory[trajectory.length - 1]
   const carryYards = metersToYards(Math.max(input.landing.x, 0))
   const restYards = metersToYards(Math.max(rest.x, 0))
@@ -129,38 +137,6 @@ export function simulateBounceRoll(input: BounceRollInput): BounceRollResult {
     rest,
     bounceCount: bounces,
     restitution,
-    rollYards: Math.max(restYards - carryYards, 0),
+    rollYards: restYards - carryYards,
   }
-}
-
-function fitRest(
-  trajectory: TrajectoryPoint[],
-  landing: TrajectoryPoint,
-  targetTotalYards: number,
-  targetOfflineYards?: number,
-): void {
-  const targetX = yardsToMeters(targetTotalYards)
-  const targetZ = targetOfflineYards === undefined ? trajectory[trajectory.length - 1].z : yardsToMeters(targetOfflineYards)
-  const end = trajectory[trajectory.length - 1]
-  const spanX = end.x - landing.x
-  const spanZ = end.z - landing.z
-  for (let i = 1; i < trajectory.length; i += 1) {
-    const point = trajectory[i]
-    const u = (point.t - landing.t) / Math.max(end.t - landing.t, 1e-4)
-    const along = Math.min(Math.max(u, 0), 1)
-    if (Math.abs(spanX) > 0.05) {
-      point.x = landing.x + (point.x - landing.x) * ((targetX - landing.x) / spanX)
-    } else {
-      point.x = landing.x + (targetX - landing.x) * along
-    }
-    if (Math.abs(spanZ) > 0.05) {
-      point.z = landing.z + (point.z - landing.z) * ((targetZ - landing.z) / spanZ)
-    } else if (targetOfflineYards !== undefined) {
-      point.z = landing.z + (targetZ - landing.z) * along
-    }
-    point.y = Math.max(point.y, 0)
-  }
-  end.x = targetX
-  end.z = targetZ
-  end.y = 0
 }

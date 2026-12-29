@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { sounds } from './audio/sfx'
 import { applyDerbyResult, createDerbyState, derbyBonusCallout, type DerbyState } from './game/derby'
 import { BASEBALL_PRESETS, defaultSliders, GOLF_PRESETS } from './game/presets'
+import { CALM_AIR, windLabel, type Atmosphere } from './physics/atmosphere'
 import { flyBaseball, type BaseballFlightResult } from './physics/baseball'
 import { flyGolf, GOLF_CLUBS, type GolfClub, type GolfFlightResult } from './physics/golf'
 import {
@@ -40,6 +41,7 @@ export default function App() {
   const clubRef = useRef<GolfClub>('Driver')
   const flyingRef = useRef(false)
   const derbyRef = useRef<DerbyState>(createDerbyState(1))
+  const atmosphereRef = useRef<Atmosphere>(CALM_AIR)
 
   const [mode, setMode] = useState<SportMode>('golf')
   const [club, setClub] = useState<GolfClub>('Driver')
@@ -62,18 +64,25 @@ export default function App() {
   const [loadLabel, setLoadLabel] = useState('Loading course assets')
   const [loadRatio, setLoadRatio] = useState(0)
   const [ready, setReady] = useState(false)
+  const [atmosphere, setAtmosphere] = useState<Atmosphere>(CALM_AIR)
+  const [quality, setQuality] = useState<'standard' | 'high'>('standard')
+  const [combo, setCombo] = useState<{ points: number; mult: number } | null>(null)
+  const comboRef = useRef(0)
 
   modeRef.current = mode
   clubRef.current = club
   derbyRef.current = derby
+  atmosphereRef.current = atmosphere
 
-  const fireGolf = useCallback((speedMph: number, launchDeg: number, sprayDeg: number, nextClub = clubRef.current) => {
+  const fireGolf = useCallback((speedMph: number, launchDeg: number, sprayDeg: number, nextClub = clubRef.current, spinRpm?: number) => {
     if (flyingRef.current) return
     const result = flyGolf({
       ballSpeedMph: speedMph,
       launchAngleDeg: launchDeg,
       sprayAngleDeg: sprayDeg,
       club: nextClub,
+      spinRpm,
+      atmosphere: atmosphereRef.current,
     })
     flyingRef.current = true
     setGolfResult(result)
@@ -89,6 +98,9 @@ export default function App() {
       freezeAt: capture === 'golf' ? 0.30 : undefined,
       onLanded: () => {
         flyingRef.current = false
+        const chained = result.surface === 'fairway' || result.surface === 'green'
+        comboRef.current = chained ? comboRef.current + 1 : 0
+        setCombo(chained ? { points: Math.round(result.carryYards * 10), mult: comboRef.current } : null)
         setCallout(result.callout)
         setBanner('PLACE A NEW BALL DOWN')
         setShotNumber((n) => n + 1)
@@ -107,12 +119,14 @@ export default function App() {
     })
   }, [])
 
-  const fireBaseball = useCallback((speedMph: number, launchDeg: number, sprayDeg: number) => {
+  const fireBaseball = useCallback((speedMph: number, launchDeg: number, sprayDeg: number, spinRpm?: number) => {
     if (flyingRef.current || derbyRef.current.roundOver) return
     const result = flyBaseball({
       exitVelocityMph: speedMph,
       launchAngleDeg: launchDeg,
       sprayAngleDeg: sprayDeg,
+      spinRpm,
+      atmosphere: atmosphereRef.current,
     })
     flyingRef.current = true
     setBaseballResult(result)
@@ -136,6 +150,9 @@ export default function App() {
         const next = applyDerbyResult(derbyRef.current, result.judgment, result.projectedDistanceFt)
         derbyRef.current = next
         setDerby(next)
+        const chained = result.judgment === 'HOME RUN'
+        comboRef.current = chained ? comboRef.current + 1 : 0
+        setCombo(chained ? { points: Math.round(result.projectedDistanceFt * 4), mult: comboRef.current } : null)
         const bonus = derbyBonusCallout(next)
         setCallout(bonus ?? result.callout)
         if (result.judgment === 'HOME RUN') {
@@ -196,9 +213,9 @@ export default function App() {
         }
         if (message.type === 'shot') {
           if (message.sport === 'baseball' || modeRef.current === 'baseball') {
-            fireBaseball(message.speedMph, message.launchDeg, message.sprayDeg)
+            fireBaseball(message.speedMph, message.launchDeg, message.sprayDeg, message.spinRpm)
           } else {
-            fireGolf(message.speedMph, message.launchDeg, message.sprayDeg)
+            fireGolf(message.speedMph, message.launchDeg, message.sprayDeg, clubRef.current, message.spinRpm)
           }
         }
       },
@@ -249,6 +266,10 @@ export default function App() {
   useEffect(() => {
     sounds.setMuted(muted)
   }, [muted])
+
+  useEffect(() => {
+    viewRef.current?.setQuality(quality)
+  }, [quality, ready])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -343,6 +364,9 @@ export default function App() {
           <button className="pill mute" onClick={() => setMuted((v) => !v)}>
             {muted ? 'MUTED' : 'SOUND ON'}
           </button>
+          <button className="pill" onClick={() => setQuality((value) => (value === 'high' ? 'standard' : 'high'))}>
+            {quality === 'high' ? 'QUALITY HIGH' : 'QUALITY STD'}
+          </button>
         </div>
       </header>
 
@@ -369,7 +393,9 @@ export default function App() {
       </div>
 
       {banner && <div className="banner">{banner}</div>}
+      <div className="wind-banner">{windLabel(atmosphere)} · {atmosphere.temperatureC.toFixed(0)}°C · {atmosphere.altitudeM.toFixed(0)} M</div>
       {callout && <div className="callout">{callout}</div>}
+      {combo && <div className="combo-pop">+{combo.points.toLocaleString()} x{combo.mult}</div>}
 
       {mode === 'golf' && (
         <section className="hud golf-hud">
@@ -498,6 +524,9 @@ export default function App() {
                     </button>
                   ))}
             </div>
+            <button className="fire" onClick={fireCurrent}>
+              FIRE SHOT
+            </button>
             <label>
               Speed {sliders.speedMph.toFixed(0)} mph
               <input
@@ -530,9 +559,47 @@ export default function App() {
                 onChange={(e) => setSliders({ ...sliders, sprayDeg: Number(e.target.value) })}
               />
             </label>
-            <button className="fire" onClick={fireCurrent}>
-              FIRE SHOT
-            </button>
+            <label>
+              Wind {atmosphere.windSpeedMph.toFixed(0)} mph
+              <input
+                type="range"
+                min={0}
+                max={30}
+                value={atmosphere.windSpeedMph}
+                onChange={(e) => setAtmosphere({ ...atmosphere, windSpeedMph: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              Wind from {atmosphere.windFromDeg.toFixed(0)}°
+              <input
+                type="range"
+                min={0}
+                max={359}
+                value={atmosphere.windFromDeg}
+                onChange={(e) => setAtmosphere({ ...atmosphere, windFromDeg: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              Temp {atmosphere.temperatureC.toFixed(0)}°C
+              <input
+                type="range"
+                min={-5}
+                max={40}
+                value={atmosphere.temperatureC}
+                onChange={(e) => setAtmosphere({ ...atmosphere, temperatureC: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              Altitude {atmosphere.altitudeM.toFixed(0)} m
+              <input
+                type="range"
+                min={0}
+                max={2500}
+                step={50}
+                value={atmosphere.altitudeM}
+                onChange={(e) => setAtmosphere({ ...atmosphere, altitudeM: Number(e.target.value) })}
+              />
+            </label>
             {mode === 'baseball' && derby.roundOver && (
               <button
                 className="fire"

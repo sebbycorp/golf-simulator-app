@@ -312,6 +312,165 @@ export function poseGolferAddress(athlete: Athlete): void {
   placeGolferCap(athlete)
 }
 
+const BATTER_COLORS: Record<string, number> = {
+  Skin: 0xe0b089,
+  Shirt: 0xd62828,
+  Pants: 0xf4f1e4,
+  Belt: 0x1d3557,
+  Face: 0xfff4ea,
+  Hair: 0x3a2416,
+}
+
+export function dressBatter(athlete: Athlete): void {
+  athlete.root.scale.multiplyScalar(1.82 / 2.45)
+  athlete.root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const materials = Array.isArray(child.material) ? child.material : [child.material]
+    for (const material of materials) {
+      if (!(material instanceof THREE.MeshStandardMaterial)) continue
+      const key = Object.keys(BATTER_COLORS).find((name) => material.name.toLowerCase().includes(name.toLowerCase()))
+      const next = key ? BATTER_COLORS[key] : undefined
+      if (next !== undefined) material.color.set(next)
+      else if (/shirt|jersey|top|cloth/i.test(`${material.name} ${child.name}`)) material.color.set(0xd62828)
+      material.roughness = 0.52
+      material.metalness = 0.02
+    }
+  })
+  const helmet = new THREE.Group()
+  helmet.name = 'batterHelmet'
+  const shell = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38 }),
+  )
+  const brim = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.22, 0.03, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.4 }),
+  )
+  brim.position.set(0, -0.02, 0.16)
+  brim.scale.set(1.15, 1, 1.35)
+  const flap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 }),
+  )
+  flap.position.set(-0.22, -0.08, 0.02)
+  flap.scale.set(0.7, 1.1, 0.8)
+  helmet.add(shell, brim, flap)
+  helmet.traverse((child) => {
+    child.frustumCulled = false
+  })
+  helmet.scale.setScalar(1 / Math.max(athlete.root.scale.x, 0.0001))
+  athlete.root.add(helmet)
+  const number = makeJerseyNumber()
+  number.scale.setScalar(1 / Math.max(athlete.root.scale.x, 0.0001))
+  athlete.root.add(number)
+  placeBatterHelmet(athlete)
+  placeBatterNumber(athlete)
+}
+
+function makeJerseyNumber(): THREE.Group {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.clearRect(0, 0, 128, 128)
+    ctx.fillStyle = '#fff8ee'
+    ctx.font = 'bold 92px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('7', 64, 70)
+  }
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  const group = new THREE.Group()
+  group.name = 'batterNumber'
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.28, 0.28),
+    new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+  )
+  group.add(plate)
+  group.traverse((child) => {
+    child.frustumCulled = false
+  })
+  return group
+}
+
+export function placeBatterNumber(athlete: Athlete): void {
+  const plate = athlete.root.getObjectByName('batterNumber')
+  const torso = athlete.root.getObjectByName('Torso') ?? athlete.root.getObjectByName('Abdomen')
+  if (!plate || !torso) return
+  athlete.root.updateWorldMatrix(true, true)
+  const anchor = new THREE.Vector3()
+  torso.getWorldPosition(anchor)
+  const back = new THREE.Vector3(0, 0, -1).applyQuaternion(athlete.root.getWorldQuaternion(new THREE.Quaternion()))
+  anchor.addScaledVector(back, 0.16)
+  anchor.y += 0.08
+  athlete.root.worldToLocal(anchor)
+  plate.position.copy(anchor)
+  plate.quaternion.identity()
+  plate.rotation.y = Math.PI
+}
+
+export function placeBatterHelmet(athlete: Athlete): void {
+  const helmet = athlete.root.getObjectByName('batterHelmet')
+  const head = athlete.root.getObjectByName('Head')
+  if (!helmet || !head) return
+  athlete.root.updateWorldMatrix(true, true)
+  const anchor = new THREE.Vector3()
+  head.getWorldPosition(anchor)
+  anchor.y += 0.32
+  athlete.root.worldToLocal(anchor)
+  helmet.position.copy(anchor)
+  helmet.quaternion.identity()
+}
+
+const BATTER_STANCE_BONES = [
+  'Torso',
+  'Abdomen',
+  'UpperArmL',
+  'UpperArmR',
+  'LowerArmL',
+  'LowerArmR',
+  'UpperLegL',
+  'UpperLegR',
+  'LowerLegL',
+  'LowerLegR',
+] as const
+
+export function poseBatterStance(athlete: Athlete): void {
+  let snap = athlete.root.userData.stanceSnap as Map<string, THREE.Quaternion> | undefined
+  if (!snap) {
+    snap = new Map()
+    for (const name of BATTER_STANCE_BONES) {
+      const bone = athlete.root.getObjectByName(name)
+      if (bone) snap.set(name, bone.quaternion.clone())
+    }
+    athlete.root.userData.stanceSnap = snap
+  } else {
+    for (const [name, quat] of snap) athlete.root.getObjectByName(name)?.quaternion.copy(quat)
+  }
+  const bend = (name: string, axis: 'x' | 'y' | 'z', delta: number) => {
+    const bone = athlete.root.getObjectByName(name)
+    if (bone) bone.rotation[axis] += delta
+  }
+  bend('Torso', 'x', 0.18)
+  bend('Abdomen', 'x', 0.1)
+  bend('UpperArmL', 'y', 1.35)
+  bend('UpperArmR', 'y', -1.45)
+  bend('LowerArmL', 'y', 0.85)
+  bend('LowerArmR', 'y', -0.7)
+  bend('UpperArmL', 'x', -0.55)
+  bend('UpperArmR', 'x', -0.7)
+  bend('UpperArmL', 'z', 0.35)
+  bend('UpperArmR', 'z', -0.25)
+  bend('UpperLegL', 'x', 0.2)
+  bend('UpperLegR', 'x', 0.16)
+  bend('LowerLegL', 'x', -0.16)
+  bend('LowerLegR', 'x', -0.12)
+  placeBatterHelmet(athlete)
+  placeBatterNumber(athlete)
+}
+
 export function makeAthlete(index: number): Athlete {
   const cloned = cloneCharacter(index)
   cloned.root.scale.multiplyScalar(2.45 / 2.6)
@@ -361,16 +520,38 @@ export function makeHeldClub(): THREE.Group {
   return group
 }
 
+export function placeBatterBat(athlete: Athlete): void {
+  const bat = athlete.root.getObjectByName('heldBat')
+  const hand = athlete.root.getObjectByName('FistR')
+  if (!bat || !hand) return
+  athlete.root.updateWorldMatrix(true, true)
+  const grip = new THREE.Vector3()
+  hand.getWorldPosition(grip)
+  athlete.root.worldToLocal(grip)
+  bat.position.copy(grip)
+  bat.position.y += 0.02
+  bat.quaternion.identity()
+  bat.rotation.set(-0.2, 0.55, -0.28)
+}
+
 export function makeHeldBat(): THREE.Group {
   const group = new THREE.Group()
+  group.name = 'heldBat'
   const bat = new THREE.Mesh(
     new THREE.CylinderGeometry(0.045, 0.028, 1.05, 10),
-    new THREE.MeshLambertMaterial({ color: 0xc48a3a }),
+    new THREE.MeshLambertMaterial({ color: 0xe0b15a }),
   )
-  bat.position.y = 0.7
+  bat.position.y = 0.78
+  bat.scale.set(1.35, 1.15, 1.35)
   group.add(bat)
-  group.rotation.z = -0.7
-  group.rotation.x = 0.2
+  const grip = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.032, 0.22, 8),
+    new THREE.MeshLambertMaterial({ color: 0x3a2416 }),
+  )
+  grip.position.y = 0.12
+  group.add(grip)
+  group.rotation.z = -0.55
+  group.rotation.x = 0.15
   return group
 }
 

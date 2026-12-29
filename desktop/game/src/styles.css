@@ -194,6 +194,21 @@ input {
   letter-spacing: 0.08em;
 }
 
+.combo-pop {
+  position: absolute;
+  z-index: 3;
+  top: 38%;
+  left: 58%;
+  transform: skewX(-12deg) rotate(-6deg);
+  color: #fff4c2;
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 3px 0 #1a1208, 0 0 18px rgba(255, 196, 90, 0.8);
+  animation: pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
 .callout {
   top: 28%;
   left: 50%;
@@ -221,11 +236,11 @@ input {
 }
 
 .hud {
-  left: 50%;
+  left: 16px;
   right: auto;
   bottom: 16px;
-  width: min(760px, calc(100% - 32px));
-  transform: translateX(-50%);
+  width: min(760px, calc(100% - 320px));
+  transform: none;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 8px;
@@ -247,10 +262,25 @@ input {
   line-height: 1;
 }
 
+.wind-banner {
+  position: absolute;
+  z-index: 2;
+  top: 158px;
+  left: 50%;
+  transform: translateX(-50%) skewX(-8deg);
+  padding: 4px 16px;
+  background: rgba(8, 16, 28, 0.72);
+  border: 1px solid rgba(122, 240, 255, 0.45);
+  color: #7af0ff;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
 .minimap {
   position: absolute;
-  top: 64px;
-  right: 18px;
+  top: 118px;
+  right: 312px;
   z-index: 3;
   width: 148px;
   height: 148px;
@@ -288,6 +318,8 @@ input {
   top: 224px;
   right: 20px;
   width: 280px;
+  max-height: calc(100% - 240px);
+  overflow: auto;
 }
 
 .demo-toggle {

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { sounds } from '../audio/sfx'
 import { sampleTrajectory, type TrajectoryPoint } from '../physics/integrate'
@@ -10,7 +11,7 @@ import type { SportMode } from '../protocol/messages'
 import { animateBaseballWorld, buildBaseballWorld, updateScoreboard, type BaseballWorld } from './baseballWorld'
 import { animateGolfWorld, buildGolfWorld, golfHeight, type GolfWorld } from './golfWorld'
 import { applyHdri, getLibrary, loadAssets } from './assetLibrary'
-import { clearGrassNearBall, dressGolfer, makeAthlete, makeGradePass, makeHeldBat, makeHeldClub, placeGolferCap, poseGolferAddress, swingAthlete, type Athlete } from './fortniteLook'
+import { clearGrassNearBall, dressBatter, dressGolfer, makeAthlete, makeGradePass, makeHeldBat, makeHeldClub, placeBatterBat, placeBatterHelmet, placeBatterNumber, placeGolferCap, poseBatterStance, poseGolferAddress, swingAthlete, type Athlete } from './fortniteLook'
 import { sparkTexture } from './pbr'
 
 export interface FlightPlayback {
@@ -55,11 +56,14 @@ export class GameView {
   private readonly canvas: HTMLCanvasElement
   private composer: EffectComposer
   private bloom: UnrealBloomPass
+  private grade: ShaderPass
+  private quality: 'standard' | 'high' = 'standard'
   private renderPass: RenderPass
   private shockwave: THREE.Mesh | null = null
   private golfer: Athlete
   private batter: Athlete
   private golferSwinging = false
+  private batterSwinging = false
   private ballShadow: THREE.Mesh
   private yardMarker: THREE.Sprite | null = null
   private landingFx: THREE.Object3D[] = []
@@ -80,6 +84,7 @@ export class GameView {
     this.captureBounce = capture === 'bounce'
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
     this.renderer.setPixelRatio(1)
+    this.renderer.info.autoReset = false
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     const gl = this.renderer.getContext()
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
@@ -102,10 +107,12 @@ export class GameView {
     this.composer.addPass(this.renderPass)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
-    this.composer.addPass(makeGradePass())
+    this.grade = makeGradePass()
+    this.composer.addPass(this.grade)
     this.golfer = makeAthlete(0)
     dressGolfer(this.golfer)
     this.batter = makeAthlete(2)
+    dressBatter(this.batter)
     this.golf.scene.add(this.golfer.root)
     this.baseball.scene.add(this.batter.root)
     const club = makeHeldClub()
@@ -116,9 +123,10 @@ export class GameView {
     club.rotation.x = 0.85
     this.golfer.root.add(club)
     const bat = makeHeldBat()
-    bat.position.set(0.28, 1.05, 0.16)
-    bat.scale.setScalar(1.25)
+    const batterUnit = 1 / Math.max(this.batter.root.scale.x, 0.0001)
+    bat.scale.setScalar(1.2 * batterUnit)
     this.batter.root.add(bat)
+    placeBatterBat(this.batter)
     this.ballShadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.28, 24),
       new THREE.MeshBasicMaterial({ color: 0x102010, transparent: true, opacity: 0.38, depthWrite: false }),
@@ -132,14 +140,14 @@ export class GameView {
     this.raf = requestAnimationFrame(this.loop)
   }
 
+  setQuality(quality: 'standard' | 'high'): void {
+    this.quality = quality
+    this.applyLook()
+  }
+
   setMode(mode: SportMode): void {
     this.mode = mode
-    this.renderer.toneMappingExposure = mode === 'baseball' ? 1.08 : 1.06
-    this.bloom.strength = mode === 'baseball' ? 0.1 : 0.08
-    this.bloom.threshold = 0.96
-    const scene = mode === 'baseball' ? this.baseball.scene : this.golf.scene
-    scene.backgroundIntensity = mode === 'baseball' ? 1.18 : 1.16
-    scene.environmentIntensity = mode === 'baseball' ? 1.05 : 1.0
+    this.applyLook()
     this.stopFlight()
     this.landed = false
     this.holdUntil = 0
@@ -148,6 +156,24 @@ export class GameView {
     this.resetCamera()
     this.baseball.celebrating = false
     this.renderPass.scene = this.activeScene()
+  }
+
+  private applyLook(): void {
+    const high = this.quality === 'high'
+    const baseball = this.mode === 'baseball'
+    this.renderer.toneMappingExposure = high ? (baseball ? 1.09 : 1.07) : baseball ? 1.08 : 1.06
+    this.bloom.strength = high ? (baseball ? 0.14 : 0.12) : baseball ? 0.1 : 0.08
+    this.bloom.threshold = high ? 0.92 : 0.96
+    this.bloom.radius = high ? 0.4 : 0.35
+    this.grade.uniforms.uSat.value = high ? 1.38 : 1.34
+    this.grade.uniforms.uContrast.value = high ? 1.12 : 1.1
+    const scene = baseball ? this.baseball.scene : this.golf.scene
+    scene.backgroundIntensity = high ? 1.22 : baseball ? 1.18 : 1.16
+    scene.environmentIntensity = high ? 1.08 : baseball ? 1.05 : 1.0
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.near = high ? (baseball ? 200 : 210) : baseball ? 260 : 280
+      scene.fog.far = high ? (baseball ? 720 : 760) : baseball ? 780 : 820
+    }
   }
 
   setScoreboard(text: string, flash = ''): void {
@@ -188,6 +214,11 @@ export class GameView {
       window.setTimeout(() => {
         this.golferSwinging = false
       }, 920)
+    } else {
+      this.batterSwinging = true
+      window.setTimeout(() => {
+        this.batterSwinging = false
+      }, 920)
     }
   }
 
@@ -200,8 +231,8 @@ export class GameView {
     const tee = golfHeight(0, 0)
     this.golfer.root.position.set(-1.55, tee + 0.46, -0.35)
     this.golfer.root.rotation.y = 0.15
-    this.batter.root.position.set(-0.85, 0, -0.4)
-    this.batter.root.rotation.y = 0.45
+    this.batter.root.position.set(-1.2, 0, -0.1)
+    this.batter.root.rotation.y = 0.95
   }
 
   burstCelebration(): void {
@@ -250,8 +281,8 @@ export class GameView {
       this.lookTarget.set(0.4, golfHeight(0, 0) + 1.15, 48)
       this.camera.lookAt(this.lookTarget)
     } else {
-      this.camera.position.set(-2.6, 2.4, -5.4)
-      this.lookTarget.set(0.4, 1.4, 18)
+      this.camera.position.set(-4.15, 2.35, -5.35)
+      this.lookTarget.set(0.15, 1.05, 10)
       this.camera.lookAt(this.lookTarget)
     }
   }
@@ -454,9 +485,9 @@ export class GameView {
     const outer = this.mode === 'baseball' ? 0xff5a18 : 0x1ec8ff
     const mid = this.mode === 'baseball' ? 0xffb02a : 0x7af0ff
     const tubeCurve = new THREE.CatmullRomCurve3(sampled, false, 'centripetal', 0.2)
-    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.85 : 0.16, outer, this.mode === 'baseball' ? 0.55 : 0.9))
-    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.42 : 0.08, mid, this.mode === 'baseball' ? 0.85 : 1))
-    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.16 : 0.035, 0xfffdf6, 1))
+    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.85 : 0.28, outer, this.mode === 'baseball' ? 0.55 : 0.9))
+    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.42 : 0.14, mid, this.mode === 'baseball' ? 0.85 : 1))
+    this.worldTracer().add(this.energyTube(tubeCurve, this.mode === 'baseball' ? 0.16 : 0.06, 0xfffdf6, 1))
     if (this.mode === 'baseball') this.spawnTrailSparks(sampled)
   }
 
@@ -702,6 +733,11 @@ export class GameView {
     } else {
       animateBaseballWorld(this.baseball, t)
       this.batter.mixer.update(dt)
+      if (this.batterSwinging) {
+        placeBatterHelmet(this.batter)
+        placeBatterNumber(this.batter)
+      } else poseBatterStance(this.batter)
+      placeBatterBat(this.batter)
     }
 
     if (this.playback && (this.playing || this.frozen)) {
@@ -749,6 +785,12 @@ export class GameView {
     this.tickBursts(dt)
     this.tickLandingFx(dt)
     this.renderPass.scene = this.activeScene()
+    this.renderer.info.reset()
     this.composer.render()
+    const perf = window as unknown as { __rangeShotPerf?: { calls: number; triangles: number } }
+    perf.__rangeShotPerf = {
+      calls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+    }
   }
 }
