@@ -14,6 +14,7 @@ import {
   woodMaps,
   type PbrMaps,
 } from './pbrTextures'
+import { textureSet } from './assetLibrary'
 
 export const GOLD = 0xffd638
 
@@ -38,11 +39,45 @@ function maps(): Record<string, PbrMaps> {
   return cache
 }
 
+const REAL_TEXTURE: Partial<Record<string, string>> = {
+  grass: 'grass001',
+  rough: 'grass001',
+  checker: 'grass001',
+  sand: 'park_sand',
+  clay: 'park_dirt',
+  rock: 'rock_face',
+  wood: 'wood_planks',
+  stone: 'rock_face',
+  shingle: 'roof_tiles_14',
+}
+
 export function surface(
   kind: keyof ReturnType<typeof maps>,
   repeat = 1,
   extras: THREE.MeshStandardMaterialParameters = {},
 ): THREE.MeshStandardMaterial {
+  const realId = REAL_TEXTURE[kind]
+  const real = realId ? textureSet(realId) : undefined
+  if (real) {
+    const map = real.map.clone()
+    const normalMap = real.normalMap.clone()
+    const roughnessMap = real.roughnessMap.clone()
+    const aoMap = real.aoMap.clone()
+    for (const texture of [map, normalMap, roughnessMap, aoMap]) {
+      texture.repeat.set(repeat, repeat)
+      texture.needsUpdate = true
+    }
+    return new THREE.MeshStandardMaterial({
+      map,
+      normalMap,
+      roughnessMap,
+      aoMap,
+      roughness: 1,
+      metalness: 0.02,
+      envMapIntensity: 0.85,
+      ...extras,
+    })
+  }
   const set = maps()[kind]
   const map = set.map.clone()
   const normalMap = set.normalMap.clone()
@@ -487,8 +522,8 @@ export function makeWaterMaterial(): THREE.ShaderMaterial {
     uniforms: {
       uTime: { value: 0 },
       uNormal: { value: waterNormal },
-      uDeep: { value: new THREE.Color(0x0b6f9a) },
-      uLite: { value: new THREE.Color(0x3ec8d8) },
+      uDeep: { value: new THREE.Color(0x06344f) },
+      uLite: { value: new THREE.Color(0x1a7f96) },
       uSun: { value: new THREE.Vector3(-0.46, 0.55, -0.28).normalize() },
     },
     transparent: true,
@@ -523,11 +558,11 @@ export function makeWaterMaterial(): THREE.ShaderMaterial {
         vec3 viewDir = normalize(cameraPosition - vWorld);
         float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 2.4);
         float depth = smoothstep(0.15, 0.85, length(vUv - 0.5) * 1.4);
-        vec3 water = mix(uLite, uDeep, depth);
-        vec3 sky = mix(vec3(0.55, 0.78, 0.95), vec3(1.0, 0.78, 0.48), 0.35);
-        vec3 col = mix(water, sky, fresnel * 0.72);
+        vec3 water = mix(uLite, uDeep, depth) * 0.85;
+        vec3 sky = mix(vec3(0.35, 0.55, 0.72), vec3(0.85, 0.62, 0.38), 0.35);
+        vec3 col = mix(water, sky, fresnel * 0.55);
         float spec = pow(max(dot(reflect(-uSun, n), viewDir), 0.0), 80.0);
-        col += vec3(1.0, 0.92, 0.7) * spec * 1.4;
+        col += vec3(1.0, 0.92, 0.7) * spec * 0.6;
         float foam = smoothstep(0.42, 0.5, length(vUv - 0.5)) * (0.55 + 0.45 * sin(uTime * 2.0 + vUv.x * 20.0));
         col = mix(col, vec3(0.92, 0.97, 1.0), foam * 0.55);
         gl_FragColor = vec4(col, 0.92);

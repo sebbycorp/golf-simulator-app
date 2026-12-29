@@ -7,7 +7,8 @@ import { sampleTrajectory, type TrajectoryPoint } from '../physics/integrate'
 import type { SportMode } from '../protocol/messages'
 import { animateBaseballWorld, buildBaseballWorld, updateScoreboard, type BaseballWorld } from './baseballWorld'
 import { animateGolfWorld, buildGolfWorld, golfHeight, type GolfWorld } from './golfWorld'
-import { makeSkyDome, sparkTexture } from './pbr'
+import { applyHdri, getLibrary, loadAssets } from './assetLibrary'
+import { sparkTexture } from './pbr'
 
 export interface FlightPlayback {
   trajectory: TrajectoryPoint[]
@@ -43,24 +44,30 @@ export class GameView {
   private renderPass: RenderPass
   private shockwave: THREE.Mesh | null = null
 
+  static async create(canvas: HTMLCanvasElement, onProgress: (ratio: number, label: string) => void): Promise<GameView> {
+    await loadAssets(onProgress)
+    return new GameView(canvas)
+  }
+
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     this.capture = new URLSearchParams(window.location.search).has('capture')
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.15
+    this.renderer.toneMappingExposure = 0.72
     this.camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 980)
     this.golf = buildGolfWorld()
     this.baseball = buildBaseballWorld()
-    this.bindEnvironment(this.golf.scene, false)
-    this.bindEnvironment(this.baseball.scene, true)
+    const library = getLibrary()
+    applyHdri(this.renderer, this.golf.scene, library.golfHdri)
+    applyHdri(this.renderer, this.baseball.scene, library.derbyHdri)
     this.sparkMap = sparkTexture()
     this.renderPass = new RenderPass(this.golf.scene, this.camera)
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.28, 0.42, 0.88)
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.35, 0.94)
     this.composer = new EffectComposer(this.renderer)
     this.composer.addPass(this.renderPass)
     this.composer.addPass(this.bloom)
@@ -73,6 +80,10 @@ export class GameView {
 
   setMode(mode: SportMode): void {
     this.mode = mode
+    this.renderer.toneMappingExposure = mode === 'baseball' ? 0.2 : 0.68
+    this.bloom.strength = mode === 'baseball' ? 0.08 : 0.16
+    const scene = mode === 'baseball' ? this.baseball.scene : this.golf.scene
+    scene.backgroundIntensity = mode === 'baseball' ? 0.28 : 0.8
     this.stopFlight()
     this.resetBall()
     this.resetCamera()
@@ -123,16 +134,6 @@ export class GameView {
     this.renderer.dispose()
   }
 
-  private bindEnvironment(scene: THREE.Scene, twilight: boolean): void {
-    const pmrem = new THREE.PMREMGenerator(this.renderer)
-    const envScene = new THREE.Scene()
-    envScene.add(makeSkyDome(twilight))
-    const target = pmrem.fromScene(envScene, 0.04)
-    scene.environment = target.texture
-    scene.environmentIntensity = twilight ? 0.85 : 1
-    pmrem.dispose()
-  }
-
   private worldBall(): THREE.Mesh {
     return this.mode === 'golf' ? this.golf.ball : this.baseball.ball
   }
@@ -147,8 +148,8 @@ export class GameView {
 
   private resetBall(): void {
     const ball = this.worldBall()
-    if (this.mode === 'golf') ball.position.set(0, golfHeight(0, 0) + 0.72, 0.4)
-    else ball.position.set(0, 0.95, 0.2)
+    if (this.mode === 'golf') ball.position.set(0, golfHeight(0, 0) + 0.48, 0.4)
+    else ball.position.set(0, 0.98, 0.2)
     this.clearTracer()
   }
 

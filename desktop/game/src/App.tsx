@@ -58,6 +58,9 @@ export default function App() {
   const [derby, setDerby] = useState<DerbyState>(createDerbyState(1))
   const [sliders, setSliders] = useState(defaultSliders('golf'))
   const [titleOpen, setTitleOpen] = useState(true)
+  const [loadLabel, setLoadLabel] = useState('Loading course assets')
+  const [loadRatio, setLoadRatio] = useState(0)
+  const [ready, setReady] = useState(false)
 
   modeRef.current = mode
   clubRef.current = club
@@ -153,10 +156,22 @@ export default function App() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const view = new GameView(canvas)
-    viewRef.current = view
-    const onResize = () => view.resize()
+    let view: GameView | null = null
+    let disposed = false
+    const onResize = () => view?.resize()
     window.addEventListener('resize', onResize)
+    void GameView.create(canvas, (ratio, label) => {
+      setLoadRatio(ratio)
+      setLoadLabel(label)
+    }).then((created) => {
+      if (disposed) {
+        created.dispose()
+        return
+      }
+      view = created
+      viewRef.current = created
+      setReady(true)
+    })
 
     const tracker = new TrackerClient({
       onConnection: (isConnected) => {
@@ -186,26 +201,31 @@ export default function App() {
 
     const params = new URLSearchParams(window.location.search)
     const capture = params.get('capture')
-    if (capture === 'golf' || capture === 'baseball') {
+    const startCapture = () => {
+      if (capture !== 'golf' && capture !== 'baseball') return
       setTitleOpen(false)
       setDemoOpen(false)
       if (capture === 'baseball') {
         setMode('baseball')
-        view.setMode('baseball')
+        viewRef.current?.setMode('baseball')
       }
       window.setTimeout(() => {
-        if (capture === 'golf') {
-          fireGolf(167, 11.2, 1.4, 'Driver')
-        } else {
-          fireBaseball(109, 29, 1)
-        }
-      }, 1200)
+        if (capture === 'golf') fireGolf(167, 11.2, 1.4, 'Driver')
+        else fireBaseball(109, 29, 1)
+      }, 800)
     }
+    const waitForView = window.setInterval(() => {
+      if (!viewRef.current) return
+      window.clearInterval(waitForView)
+      startCapture()
+    }, 100)
 
     return () => {
+      disposed = true
+      window.clearInterval(waitForView)
       window.removeEventListener('resize', onResize)
       tracker.disconnect()
-      view.dispose()
+      view?.dispose()
     }
   }, [fireBaseball, fireGolf])
 
@@ -243,6 +263,13 @@ export default function App() {
   return (
     <div className="app">
       <canvas ref={canvasRef} className="stage" />
+      {!ready && (
+        <div className="loading-screen">
+          <strong>RANGE SHOT</strong>
+          <span>{loadLabel}</span>
+          <div className="loading-bar"><i style={{ width: `${Math.round(loadRatio * 100)}%` }} /></div>
+        </div>
+      )}
 
       <header className="topbar">
         <div className="brand">

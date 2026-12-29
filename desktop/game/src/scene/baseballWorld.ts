@@ -1,14 +1,11 @@
 import * as THREE from 'three'
 import { CF_FENCE_FT, LF_FENCE_FT, RF_FENCE_FT } from '../physics/baseball'
 import { feetToMeters } from '../physics/units'
+import { dressBaseball } from './dressScenery'
 import {
   adBoard,
   addLights,
   glow,
-  makeCloud,
-  makeFanGeometry,
-  makeMountainRange,
-  makeSkyDome,
   shadowed,
   solid,
   surface,
@@ -21,6 +18,7 @@ export interface BaseballWorld {
   scoreboard: THREE.Mesh
   clouds: THREE.Group[]
   crowd: THREE.InstancedMesh
+  mixers: THREE.AnimationMixer[]
   celebrating: boolean
 }
 
@@ -99,43 +97,6 @@ function makeFloodlight(x: number, z: number): THREE.Group {
   return group
 }
 
-function makeSkyline(): THREE.Group {
-  const group = new THREE.Group()
-  const colors = [0x2c4468, 0x8a4a3a, 0x243e62, 0x8a7040, 0x3d5f8f, 0x5a406c, 0x314868]
-  for (let i = 0; i < 22; i += 1) {
-    const h = 14 + (i % 7) * 4.5 + (i % 3) * 2
-    const w = 4.4 + (i % 4) * 1.1
-    const building = shadowed(new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, 5.5),
-      surface('stone', 1.4, { color: colors[i % colors.length] }),
-    ))
-    building.position.set(-78 + i * 7.1, h / 2, (i % 3) * 2.2)
-    group.add(building)
-    const cols = Math.max(2, Math.floor(w / 1.6))
-    const rows = Math.floor(h / 2.5)
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
-        const lit = (row + col + i) % 3 === 0
-        const win = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.55, 0.75),
-          lit ? glow(0xffe27a, 1.6) : solid(0x8fd4ff, { roughness: 0.2, metalness: 0.4 }),
-        )
-        win.position.set(
-          -78 + i * 7.1 - w / 2 + 0.9 + col * 1.35,
-          1.8 + row * 2.3,
-          2.85 + (i % 3) * 2.2,
-        )
-        group.add(win)
-      }
-    }
-    if (i % 5 === 0) {
-      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), glow(0xff5a4a, 2.4))
-      beacon.position.set(-78 + i * 7.1, h + 0.6, (i % 3) * 2.2)
-      group.add(beacon)
-    }
-  }
-  return group
-}
 
 function grassDiamond(): THREE.Shape {
   const shape = new THREE.Shape()
@@ -166,12 +127,11 @@ function makeWallPanel(angle: number, radius: number): THREE.Group {
 
 export function buildBaseballWorld(): BaseballWorld {
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(0xc98478, 180, 460)
+  scene.fog = new THREE.Fog(0xd7a08c, 220, 620)
   addLights(scene, true)
-  scene.add(makeSkyDome(true))
 
   const grass = shadowed(
-    new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(430), 128), surface('checker', 14)),
+    new THREE.Mesh(new THREE.CircleGeometry(feetToMeters(430), 128), surface('checker', 48, { color: 0x9ccc6a })),
     false,
     true,
   )
@@ -205,13 +165,13 @@ export function buildBaseballWorld(): BaseballWorld {
   scene.add(diamond)
 
   const mound = shadowed(new THREE.Mesh(
-    new THREE.SphereGeometry(3.2, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.CylinderGeometry(2.4, 2.7, 0.26, 32),
     surface('clay', 2, { color: 0xd2a06a }),
   ))
-  mound.position.set(0, 0.02, feetToMeters(60.5))
+  mound.position.set(0, 0.13, feetToMeters(60.5))
   scene.add(mound)
   const rubber = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.22), solid(0xf4f1e4, { roughness: 0.4 })))
-  rubber.position.set(0, 0.42, feetToMeters(60.5))
+  rubber.position.set(0, 0.3, feetToMeters(60.5))
   scene.add(rubber)
 
   const plateShape = new THREE.Shape()
@@ -334,65 +294,6 @@ export function buildBaseballWorld(): BaseballWorld {
 
   const thetaStart = -Math.PI / 2.15
   const thetaLength = Math.PI / 1.075
-  const standMat = surface('steel', 2, { color: 0x3d6ea8 })
-  standMat.side = THREE.DoubleSide
-  const fasciaMat = surface('steel', 2, { color: 0x1c2430 })
-  fasciaMat.side = THREE.DoubleSide
-  const treadMat = surface('steel', 2, { color: 0x315f96 })
-  treadMat.side = THREE.DoubleSide
-  for (let tier = 0; tier < 10; tier += 1) {
-    const radius = feetToMeters(CF_FENCE_FT) + 10 + tier * 2.35
-    const riser = shadowed(new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, 1.15, 96, 1, true, thetaStart, thetaLength),
-      standMat,
-    ))
-    riser.position.y = 3.6 + tier * 1.28
-    scene.add(riser)
-    const tread = shadowed(new THREE.Mesh(
-      new THREE.RingGeometry(radius - 1.15, radius + 0.15, 96, 1, thetaStart + Math.PI / 2, thetaLength),
-      treadMat,
-    ), false, true)
-    tread.rotation.x = -Math.PI / 2
-    tread.position.y = 4.18 + tier * 1.28
-    scene.add(tread)
-  }
-  const fascia = shadowed(new THREE.Mesh(
-    new THREE.CylinderGeometry(
-      feetToMeters(CF_FENCE_FT) + 12,
-      feetToMeters(CF_FENCE_FT) + 12,
-      1.6,
-      96,
-      1,
-      true,
-      thetaStart,
-      thetaLength,
-    ),
-    fasciaMat,
-  ))
-  fascia.position.y = 2.6
-  scene.add(fascia)
-
-  const upperStart = feetToMeters(CF_FENCE_FT) + 36
-  const upperMat = surface('steel', 2, { color: 0x2c568c })
-  upperMat.side = THREE.DoubleSide
-  for (let tier = 0; tier < 6; tier += 1) {
-    const radius = upperStart + tier * 2.4
-    const riser = shadowed(new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, 1.2, 80, 1, true, thetaStart + 0.08, thetaLength - 0.16),
-      upperMat,
-    ))
-    riser.position.y = 17.6 + tier * 1.32
-    scene.add(riser)
-  }
-
-  const roof = shadowed(new THREE.Mesh(
-    new THREE.RingGeometry(upperStart - 2, upperStart + 16, 80, 1, thetaStart + Math.PI / 2, thetaLength),
-    surface('steel', 2, { color: 0x8a4034 }),
-  ))
-  roof.rotation.x = -Math.PI / 2
-  roof.position.y = 26.4
-  scene.add(roof)
-
   const ledCanvas = document.createElement('canvas')
   ledCanvas.width = 1024
   ledCanvas.height = 64
@@ -430,28 +331,9 @@ export function buildBaseballWorld(): BaseballWorld {
   led.position.y = 16.2
   scene.add(led)
 
-  const crowdGeo = makeFanGeometry()
-  const crowdMat = solid(0xffffff, { roughness: 0.55 })
-  const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, 640)
-  const dummy = new THREE.Object3D()
-  const palette = [0xe24b4b, 0xf0c14a, 0x3d78d8, 0x3cbf62, 0xf4f1ea, 0xff8a3d, 0x8a5cff]
-  for (let i = 0; i < 640; i += 1) {
-    const row = i % 40
-    const tier = Math.floor(i / 40)
-    const angle = thetaStart + 0.08 + (row / 39) * (thetaLength - 0.16)
-    const radius = feetToMeters(CF_FENCE_FT) + 9.2 + (tier % 10) * 2.35
-    const y = 4.25 + (tier % 10) * 1.28 + (tier >= 10 ? 13.4 : 0)
-    dummy.position.set(Math.sin(angle) * radius, y, Math.cos(angle) * radius)
-    dummy.lookAt(0, y, 0)
-    dummy.scale.setScalar(2.7 + (i % 5) * 0.08)
-    dummy.updateMatrix()
-    crowd.setMatrixAt(i, dummy.matrix)
-    crowd.setColorAt(i, new THREE.Color(palette[i % palette.length]))
-  }
-  crowd.instanceMatrix.needsUpdate = true
-  if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true
-  crowd.castShadow = true
-  scene.add(crowd)
+  const dressed = dressBaseball(scene)
+  const crowd = new THREE.InstancedMesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), solid(0xffffff), 1)
+  crowd.visible = false
 
   for (const [x, z] of [
     [-78, 36],
@@ -515,27 +397,10 @@ export function buildBaseballWorld(): BaseballWorld {
   scene.add(scoreboard)
   updateScoreboard(scoreboard, 'HR 0    OUTS 0/10\nEXIT --    DIST --')
 
-  const skyline = makeSkyline()
-  skyline.position.set(0, 0, feetToMeters(CF_FENCE_FT) + 42)
-  scene.add(skyline)
-  scene.add(makeMountainRange(248, 0x5d6d88, 320, 34, 40, false, 4.1))
-
   const clouds: THREE.Group[] = []
-  for (const [x, y, z, s] of [
-    [-44, 36, 48, 1.4],
-    [46, 40, 82, 1.6],
-    [-8, 44, 130, 1.25],
-    [-28, 38, 28, 1.15],
-  ] as Array<[number, number, number, number]>) {
-    const cloud = makeCloud(clouds.length + 2)
-    cloud.position.set(x, y, z)
-    cloud.scale.setScalar(s)
-    scene.add(cloud)
-    clouds.push(cloud)
-  }
 
   const ball = shadowed(new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 32, 24),
+    new THREE.SphereGeometry(0.08, 32, 24),
     new THREE.MeshPhysicalMaterial({
       color: 0xf7f3e8,
       roughness: 0.38,
@@ -543,7 +408,7 @@ export function buildBaseballWorld(): BaseballWorld {
       clearcoatRoughness: 0.3,
     }),
   ))
-  ball.position.set(0, 0.95, 0.2)
+  ball.position.set(0, 0.98, 0.2)
   scene.add(ball)
 
   const tee = shadowed(new THREE.Mesh(
@@ -556,21 +421,14 @@ export function buildBaseballWorld(): BaseballWorld {
   const tracer = new THREE.Group()
   scene.add(tracer)
 
-  return { scene, ball, tracer, scoreboard, clouds, crowd, celebrating: false }
+  return { scene, ball, tracer, scoreboard, clouds, crowd, mixers: dressed.mixers, celebrating: false }
 }
 
 export function animateBaseballWorld(world: BaseballWorld, time: number): void {
-  world.clouds.forEach((cloud, i) => {
-    cloud.position.x += Math.sin(time * 0.1 + i) * 0.006
-  })
-  if (!world.celebrating) return
-  const dummy = new THREE.Object3D()
-  for (let i = 0; i < world.crowd.count; i += 1) {
-    world.crowd.getMatrixAt(i, dummy.matrix)
-    dummy.matrix.decompose(dummy.position, dummy.quaternion, dummy.scale)
-    dummy.position.y += Math.sin(time * 9 + i * 0.35) * 0.045
-    dummy.updateMatrix()
-    world.crowd.setMatrixAt(i, dummy.matrix)
+  const dt = 1 / 60
+  for (const mixer of world.mixers) {
+    mixer.timeScale = world.celebrating ? 1.6 : 1
+    mixer.update(dt)
   }
-  world.crowd.instanceMatrix.needsUpdate = true
+  void time
 }

@@ -6,6 +6,11 @@ xcuserdata/
 .DS_Store
 desktop/game/node_modules/
 desktop/game/dist/
+desktop/game/e2e/artifacts/
+desktop/game/e2e/test-results/
+desktop/game/e2e/report/
+desktop/game/playwright-report/
+desktop/game/test-results/
 desktop/tracker/__pycache__/
 desktop/tracker/tests/__pycache__/
 desktop/tracker/node_modules/

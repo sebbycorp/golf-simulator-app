@@ -40,6 +40,37 @@ input {
   display: block;
 }
 
+.loading-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  background: #071018;
+  color: #f4f7fb;
+  text-align: center;
+  font-style: italic;
+}
+
+.loading-screen strong {
+  font-size: 42px;
+  color: #ffd27a;
+}
+
+.loading-bar {
+  width: min(360px, 70vw);
+  height: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.loading-bar i {
+  display: block;
+  height: 100%;
+  background: #7af0ff;
+}
+
 .topbar,
 .color-row,
 .hud,
