@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.RangeShot" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#141824</item>
+        <item name="android:statusBarColor">#141824</item>
+        <item name="android:navigationBarColor">#141824</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowFullscreen">false</item>
+    </style>
+</resources>

@@ -4,6 +4,14 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 .DS_Store
+android/.gradle/
+android/build/
+android/app/build/
+android/golfcore/build/
+android/local.properties
+android/.cxx/
+*.apk
+*.aab
 desktop/game/node_modules/
 desktop/game/dist/
 desktop/game/e2e/artifacts/
