@@ -10,6 +10,11 @@ enum Feedback {
         try? AVAudioSession.sharedInstance().setActive(true)
     }
 
+    static func ballReady() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        playTone(frequency: 740, duration: 0.10)
+    }
+
     static func capture() {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         playTone(frequency: 880, duration: 0.08)

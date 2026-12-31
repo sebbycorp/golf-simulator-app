@@ -1,6 +1,6 @@
 # Range Shot
 
-Native iPhone golf simulator for iOS 18. Record a swing into a net, confirm the numbers, and watch a comic-book ball flight on a 3D driving range.
+Native iPhone golf simulator for iOS 18. Put the phone on a side tripod, swing, and watch a comic-book ball flight chase the ball down the fairway. The loop is hands-free so the phone can AirPlay to a simulator screen.
 
 ## Run on the phone
 
@@ -8,20 +8,20 @@ This repository cannot be installed from Linux. On a Mac:
 
 1. Open `RangeShot.xcodeproj` in Xcode.
 2. Select your team under Signing & Capabilities.
-3. Connect an iPhone running iOS 18 and run the RangeShot scheme.
-4. Allow camera access. Allow the microphone if you turn on Hands-Free Bay Mode.
+3. Connect an iPhone running iOS 18, or pick an iOS Simulator.
+4. Run the RangeShot scheme.
+5. Allow camera and microphone access on a real phone.
 
-Set the phone down the line, about 10 feet from the ball, with the ball and the net in frame. Tap the gold reticle onto the ball. Pick a club, record the swing, then correct speed, direction, launch, or spin before the shot flies.
+Place the phone 6–8 feet to the side of the ball, aimed across the swing. The default distance is 7 feet. Drop a ball in the gold ring and wait for **Ball Ready — Swing!** The app reads ball speed and launch from the side-view flight, then immediately flies the shot. After the landing callout it counts down and returns to Ready.
 
-Hands-Free Bay Mode keeps a rolling camera buffer and clips the swing when it hears the strike. Manual Record / Stop stays available.
+In iOS Simulator there is no camera. Tap the highlighted **Demo Shot** button to inspect the 3D flight.
 
 ## What you can do
 
-- Fly the shot on a cel-shaded 3D range with a glowing tracer, apex, carry, and roll-out.
-- Toggle a top-down comic overview of the landing.
-- Play Closest to the Pin: 10 shots, rotating targets, points, and streaks.
-- Open Dispersion to see per-club landing dots and averages.
-- Reopen a saved shot to replay the clip and the landing.
+- Hands-free side-view capture with live ball lock.
+- Instant comic-book 3D flight with a chase camera, gold tracer, and big TV-readable stats.
+- Auto-Ready countdown after landing, plus hold, replay, and optional number adjust.
+- Closest to the Pin, Dispersion, and a saved-shot log.
 
 ## Tests
 
@@ -35,4 +35,4 @@ GitHub Actions runs the same tests on pushes and pull requests.
 
 ## What stays on the phone
 
-Clips and confirmed shots are saved in the app's documents folder. Nothing is uploaded.
+Clips and shots are saved in the app's documents folder. Nothing is uploaded.

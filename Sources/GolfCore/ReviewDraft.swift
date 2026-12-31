@@ -23,13 +23,15 @@ public struct ReviewDraft: Equatable, Sendable {
         self.clipFileName = clipFileName
         self.samples = samples
         switch estimate {
-        case let .measured(speed, direction):
+        case let .measured(speed, direction, launch), let .estimated(speed, direction, launch):
             self.ballSpeedMph = speed
             self.startDirectionDegrees = direction
-            self.estimateFailed = false
+            self.launchAngleDegrees = launch
+            self.estimateFailed = estimate.isEstimated
         case .failed:
-            self.ballSpeedMph = nil
-            self.startDirectionDegrees = nil
+            self.ballSpeedMph = club.typicalBallSpeedMph
+            self.startDirectionDegrees = 0
+            self.launchAngleDegrees = club.defaultLaunchAngleDegrees
             self.estimateFailed = true
         }
     }

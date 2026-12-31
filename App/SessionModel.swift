@@ -1,12 +1,13 @@
 import Foundation
 import GolfCore
 import SwiftUI
+import UIKit
 
 enum AppScreen {
-    case setup
-    case record
-    case review
+    case ready
+    case reading
     case result
+    case adjust
     case log
     case stats
     case closestToPin
@@ -19,9 +20,10 @@ enum PlayMode {
 
 @MainActor
 final class SessionModel: ObservableObject {
-    @Published var screen: AppScreen = .setup
-    @Published var cameraDistanceFeet = 10.0
-    @Published var selectedClub: Club = .iron7
+    @Published var screen: AppScreen = .ready
+    @Published var cameraDistanceFeet = 7.0
+    @Published var hitterDirection: HitterDirection = .leftToRight
+    @Published var selectedClub: Club = .driver
     @Published var draft: ReviewDraft?
     @Published var clipURL: URL?
     @Published var result: FlightResult?
@@ -33,79 +35,147 @@ final class SessionModel: ObservableObject {
     @Published var trackedSamples: [BallSample] = []
     @Published var trackedFrameWidth: Double = 0
     @Published var trackedFrameHeight: Double = 0
-    @Published var reticle = CGPoint(x: 0.5, y: 0.72)
-    @Published var handsFreeEnabled = false
+    @Published var reticle = CGPoint(x: 0.50, y: 0.62)
     @Published var playMode: PlayMode = .range
     @Published var closestRound = ClosestToPinRound()
     @Published var lastCallout = ""
     @Published var showTopDown = false
     @Published var personalBestCarry: Double = 0
+    @Published var usedEstimate = false
+    @Published var autoReadyEnabled = true
+    @Published var holdResult = false
+    @Published var autoReadyProgress = 0.0
+    @Published var demoShotIndex = 0
+    @Published var flightNonce = 0
+    @Published var shotSession = ShotSession()
+    @Published var ballColorMode: BallColorMode = .yellow
+    @Published var calibrationMessage = ""
 
     let camera = CameraRecorder()
+    let autoReadySeconds = 5.0
+
+    private var autoReadyTask: Task<Void, Never>?
+
+    var isSimulator: Bool {
+        #if targetEnvironment(simulator)
+        true
+        #else
+        false
+        #endif
+    }
 
     private var log: ShotLog {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         return ShotLog(directory: documents.appendingPathComponent("Shots", isDirectory: true))
     }
 
-    func openCamera() async {
+    func startSession() async {
+        UIApplication.shared.isIdleTimerDisabled = true
         Feedback.prepare()
-        await camera.prepare()
-        camera.handsFreeEnabled = handsFreeEnabled
         camera.reticle = reticle
-        screen = playMode == .closestToPin ? .record : .record
-        if handsFreeEnabled {
-            camera.armHandsFree { [weak self] url in
-                Task { @MainActor in
-                    await self?.ingestClip(url)
-                }
+        camera.hitterDirection = hitterDirection
+        camera.colorMode = ballColorMode
+        camera.onShot = { [weak self] capture in
+            Task { @MainActor in
+                await self?.ingestLiveShot(capture)
             }
         }
-    }
-
-    func finishRecording() async {
-        do {
-            let url = try await camera.stopRecording()
-            await ingestClip(url)
-        } catch {
-            analysisMessage = "The recording could not be saved. Record the swing again."
-            screen = .record
+        camera.onNewBallReady = { [weak self] in
+            Task { @MainActor in
+                self?.handleNewBallReady()
+            }
         }
+        await camera.prepare()
+        camera.armHandsFree()
+        screen = .ready
     }
 
-    func ingestClip(_ url: URL) async {
-        clipURL = url
-        screen = .review
-        analysisMessage = "Reading the ball flight."
+    func stopSession() {
+        autoReadyTask?.cancel()
+        camera.disarmHandsFree()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func playDemoShot() {
+        usedEstimate = false
+        let input = DemoShot.input(club: selectedClub, shotIndex: demoShotIndex)
+        demoShotIndex += 1
+        shotSession.shotFired()
+        fly(input: input, clipURL: nil, samples: [], estimated: false)
+    }
+
+    func tapToHit() {
+        if isSimulator {
+            playDemoShot()
+            return
+        }
+        camera.forceCapture()
+    }
+
+    func ingestLiveShot(_ capture: LiveShotCapture) async {
+        screen = .reading
+        analysisMessage = "Reading ball speed and launch."
         Feedback.capture()
-        let tracked = await BallTracker.samples(in: url, reticle: reticle)
-        trackedSamples = tracked.samples
-        trackedFrameWidth = tracked.frameWidth
-        trackedFrameHeight = tracked.frameHeight
-        let estimate = ShotReader.estimate(
-            samples: tracked.samples,
+        trackedSamples = capture.samples
+        trackedFrameWidth = capture.frameWidth
+        trackedFrameHeight = capture.frameHeight
+        clipURL = capture.clipURL
+
+        var estimate = ShotReader.estimateSideView(
+            samples: capture.samples,
             cameraDistanceFeet: cameraDistanceFeet,
-            frameWidthPixels: tracked.frameWidth
+            frameWidthPixels: capture.frameWidth,
+            frameHeightPixels: capture.frameHeight,
+            hitterDirection: hitterDirection,
+            isPortrait: capture.isPortrait
         )
-        draft = ReviewDraft(
+
+        if estimate == .failed, let clip = capture.clipURL {
+            let tracked = await BallTracker.samples(
+                in: clip,
+                reticle: reticle,
+                hitterDirection: hitterDirection
+            )
+            trackedSamples = tracked.samples
+            trackedFrameWidth = tracked.frameWidth
+            trackedFrameHeight = tracked.frameHeight
+            estimate = ShotReader.estimateSideView(
+                samples: tracked.samples,
+                cameraDistanceFeet: cameraDistanceFeet,
+                frameWidthPixels: tracked.frameWidth,
+                frameHeightPixels: tracked.frameHeight,
+                hitterDirection: hitterDirection,
+                isPortrait: tracked.isPortrait
+            )
+        }
+
+        let resolved = ShotReader.resolve(
             estimate: estimate,
-            cameraDistanceFeet: cameraDistanceFeet,
-            clipFileName: url.lastPathComponent,
             club: selectedClub,
-            samples: tracked.samples
+            samples: trackedSamples
+        )
+        usedEstimate = resolved.isEstimated
+        let input = ShotInput(
+            ballSpeedMph: resolved.ballSpeedMph ?? selectedClub.typicalBallSpeedMph,
+            startDirectionDegrees: resolved.startDirectionDegrees ?? 0,
+            launchAngleDegrees: resolved.launchAngleDegrees ?? selectedClub.defaultLaunchAngleDegrees,
+            spinRpm: selectedClub.defaultSpinRpm,
+            club: selectedClub
         )
         analysisMessage = ""
+        shotSession.shotFired()
+        fly(input: input, clipURL: capture.clipURL, samples: trackedSamples, estimated: usedEstimate)
     }
 
-    func confirmShot() {
-        guard var draft, draft.canConfirm, let clipURL else { return }
-        draft.club = selectedClub
-        let input = draft.confirmedInput()
+    func fly(input: ShotInput, clipURL: URL?, samples: [BallSample], estimated: Bool) {
+        autoReadyTask?.cancel()
+        holdResult = false
+        autoReadyProgress = 0
         let flight = FlightModel.fly(input)
         let record = ShotRecord(
             id: UUID(),
             createdAt: Date(),
-            cameraDistanceFeet: draft.cameraDistanceFeet,
+            cameraDistanceFeet: cameraDistanceFeet,
             ballSpeedMph: input.ballSpeedMph,
             startDirectionDegrees: input.startDirectionDegrees,
             launchAngleDegrees: input.launchAngleDegrees,
@@ -118,54 +188,153 @@ final class SessionModel: ObservableObject {
             apexYards: flight.apexYards,
             totalYards: flight.totalYards,
             rollYards: flight.rollYards,
-            samples: draft.samples
+            samples: samples
         )
         do {
             try log.save(record, clipURL: clipURL)
             saveError = nil
-            confirmedInput = input
-            result = flight
-            openedShot = record
-            trackedSamples = draft.samples
-            let pinDistance: Double?
-            if playMode == .closestToPin {
-                let shot = closestRound.record(carryYards: flight.carryYards, lateralYards: flight.lateralYards)
-                pinDistance = shot?.distanceToPinYards
-            } else {
-                pinDistance = ClosestToPinRound.distanceToPin(
-                    carryYards: flight.carryYards,
-                    lateralYards: flight.lateralYards,
-                    targetYards: 152
-                )
-            }
-            lastCallout = ShotCallout.banner(result: flight, pinDistanceYards: pinDistance)
-            if flight.carryYards > personalBestCarry {
-                personalBestCarry = flight.carryYards
-                Feedback.personalBest()
-            } else {
-                Feedback.landing(surface: flight.surface.rawValue)
-            }
-            screen = .result
-            refreshLog()
         } catch {
-            saveError = "The shot could not be saved. It is still on this screen."
+            saveError = "The shot flew, but it could not be saved."
         }
-        self.draft = draft
+
+        confirmedInput = input
+        result = flight
+        openedShot = record
+        trackedSamples = samples
+        usedEstimate = estimated
+        self.clipURL = clipURL
+        flightNonce += 1
+        draft = ReviewDraft(
+            estimate: estimated
+                ? .estimated(
+                    ballSpeedMph: input.ballSpeedMph,
+                    startDirectionDegrees: input.startDirectionDegrees,
+                    launchAngleDegrees: input.launchAngleDegrees
+                )
+                : .measured(
+                    ballSpeedMph: input.ballSpeedMph,
+                    startDirectionDegrees: input.startDirectionDegrees,
+                    launchAngleDegrees: input.launchAngleDegrees
+                ),
+            cameraDistanceFeet: cameraDistanceFeet,
+            club: input.club,
+            samples: samples
+        )
+
+        let pinDistance: Double?
+        if playMode == .closestToPin {
+            let shot = closestRound.record(carryYards: flight.carryYards, lateralYards: flight.lateralYards)
+            pinDistance = shot?.distanceToPinYards
+        } else {
+            pinDistance = ClosestToPinRound.distanceToPin(
+                carryYards: flight.carryYards,
+                lateralYards: flight.lateralYards,
+                targetYards: 152
+            )
+        }
+        lastCallout = ShotCallout.banner(result: flight, pinDistanceYards: pinDistance)
+        if flight.carryYards > personalBestCarry {
+            personalBestCarry = flight.carryYards
+            Feedback.personalBest()
+        } else {
+            Feedback.landing(surface: flight.surface.rawValue)
+        }
+        screen = .result
+        refreshLog()
     }
 
-    func discardReview() {
+    func flightLanded() {
+        shotSession.shotLanded()
+        camera.watchForNewBall()
+        guard screen == .result, autoReadyEnabled, !holdResult else { return }
+        startAutoReadyCountdown()
+    }
+
+    func markBallReady() {
+        guard shotSession.phase != .ready else { return }
+        shotSession.ballBecameReady()
+        Feedback.ballReady()
+    }
+
+    func handleNewBallReady() {
+        autoReadyTask?.cancel()
+        autoReadyProgress = 0
+        holdResult = false
+        shotSession.newBallPlaced()
+        Feedback.ballReady()
+        result = nil
         draft = nil
         clipURL = nil
-        saveError = nil
-        result = nil
         trackedSamples = []
-        screen = .record
-        if handsFreeEnabled {
-            camera.armHandsFree { [weak self] url in
-                Task { @MainActor in
-                    await self?.ingestClip(url)
-                }
-            }
+        usedEstimate = false
+        showTopDown = false
+        if playMode == .closestToPin, closestRound.isComplete {
+            screen = .closestToPin
+            return
+        }
+        screen = .ready
+        camera.resumeArmedAfterNewBall()
+    }
+
+    func setBallColorMode(_ mode: BallColorMode) {
+        ballColorMode = mode
+        camera.colorMode = mode
+        if mode == .calibrate {
+            calibrateBall()
+        }
+    }
+
+    func calibrateBall() {
+        if camera.calibrateBall() {
+            ballColorMode = .calibrate
+            calibrationMessage = "Ball calibrated."
+        } else {
+            calibrationMessage = "Place the ball in the ring, then tap Calibrate."
+        }
+    }
+
+    func holdOnResult() {
+        holdResult = true
+        autoReadyTask?.cancel()
+        autoReadyProgress = 0
+    }
+
+    func replayFlight() {
+        holdOnResult()
+        flightNonce += 1
+    }
+
+    func applyAdjustedNumbers() {
+        guard let draft, draft.canConfirm else { return }
+        fly(
+            input: draft.confirmedInput(),
+            clipURL: clipURL,
+            samples: draft.samples,
+            estimated: false
+        )
+    }
+
+    func nextShot() {
+        autoReadyTask?.cancel()
+        autoReadyProgress = 0
+        holdResult = false
+        result = nil
+        draft = nil
+        clipURL = nil
+        trackedSamples = []
+        usedEstimate = false
+        showTopDown = false
+        if playMode == .closestToPin, closestRound.isComplete {
+            screen = .closestToPin
+            return
+        }
+        screen = .ready
+        camera.reticle = reticle
+        camera.hitterDirection = hitterDirection
+        camera.colorMode = ballColorMode
+        camera.armHandsFree()
+        if shotSession.phase == .placeNewBall || shotSession.phase == .inFlight {
+            shotSession.prepareNextShotSlot()
         }
     }
 
@@ -175,6 +344,8 @@ final class SessionModel: ObservableObject {
     }
 
     func open(_ shot: ShotRecord) {
+        autoReadyTask?.cancel()
+        holdResult = true
         openedShot = shot
         clipURL = log.clipURL(for: shot)
         confirmedInput = ShotInput(
@@ -188,6 +359,7 @@ final class SessionModel: ObservableObject {
         trackedSamples = shot.samples
         lastCallout = ShotCallout.banner(result: result!)
         playMode = .range
+        flightNonce += 1
         screen = .result
     }
 
@@ -199,11 +371,29 @@ final class SessionModel: ObservableObject {
         playMode = .closestToPin
         closestRound = ClosestToPinRound()
         selectedClub = .iron7
-        screen = .setup
+        screen = .ready
+        camera.armHandsFree()
     }
 
     func startRange() {
         playMode = .range
-        screen = .setup
+        screen = .ready
+        camera.armHandsFree()
+    }
+
+    private func startAutoReadyCountdown() {
+        autoReadyTask?.cancel()
+        autoReadyProgress = 0
+        autoReadyTask = Task { @MainActor in
+            let steps = 50
+            for step in 1...steps {
+                try? await Task.sleep(nanoseconds: UInt64(autoReadySeconds / Double(steps) * 1_000_000_000))
+                if Task.isCancelled || holdResult { return }
+                autoReadyProgress = Double(step) / Double(steps)
+            }
+            if !Task.isCancelled, !holdResult {
+                nextShot()
+            }
+        }
     }
 }

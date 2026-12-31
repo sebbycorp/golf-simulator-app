@@ -17,20 +17,22 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>1.2</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Range Shot records your swing and the ball leaving the club so it can estimate the shot.</string>
+	<string>Range Shot watches the ball from the side so it can read ball speed and launch, then fly the shot.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Range Shot listens for the club strike in hands-free bay mode so it can clip the swing automatically.</string>
+	<string>Range Shot listens for the club strike so a hands-free bay session can launch the shot automatically.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
 </plist>

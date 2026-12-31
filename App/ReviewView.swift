@@ -1,76 +1,44 @@
-import AVFoundation
-import AVKit
 import GolfCore
 import SwiftUI
 
 struct ReviewView: View {
     @EnvironmentObject private var session: SessionModel
-    @State private var player: AVPlayer?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Confirm the shot")
-                    .font(.largeTitle.weight(.semibold))
+                Text("Adjust the shot")
+                    .font(.system(size: 34, weight: .black, design: .rounded))
 
                 ClubPicker(club: clubBinding)
 
-                if let clipURL = session.clipURL {
-                    ReviewPlayer(
-                        url: clipURL,
-                        samples: session.trackedSamples,
-                        frameWidth: session.trackedFrameWidth,
-                        frameHeight: session.trackedFrameHeight
-                    )
-                        .frame(height: 260)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .stroke(Theme.comicInk, lineWidth: 3)
-                        )
+                if session.usedEstimate {
+                    ComicBadge(text: "ESTIMATED", fill: Theme.comicPaper)
                 }
 
-                if session.draft?.estimateFailed == true {
-                    Text("The ball could not be tracked. Enter ball speed and start direction before the shot flies.")
-                        .foregroundStyle(Theme.warning)
-                } else if session.draft?.isOutsideNormalShot == true {
-                    Text("This estimate is outside a normal shot. Correct the numbers or confirm them.")
-                        .foregroundStyle(Theme.warning)
-                }
+                numberField("Ball speed, mph", value: speedBinding)
+                numberField("Launch angle, degrees", value: launchBinding)
+                numberField("Start direction, degrees", value: directionBinding)
 
-                if session.analysisMessage.isEmpty, session.draft != nil {
-                    numberField("Ball speed, mph", value: speedBinding)
-                    numberField("Start direction, degrees", value: directionBinding)
-                    numberField("Launch angle, degrees", value: launchBinding)
-                    numberField("Spin, rpm", value: spinBinding)
-                    Text("Positive direction is right of the target. Club defaults fill launch and spin; you can still edit them.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.muted)
-                } else {
-                    Text(session.analysisMessage.isEmpty ? "Reading the ball flight." : session.analysisMessage)
-                        .foregroundStyle(Theme.muted)
-                }
+                Text("Clean side-view reads already fly. Use this only if you want to tweak the numbers.")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
 
-                if let saveError = session.saveError {
-                    Text(saveError)
-                        .foregroundStyle(Theme.warning)
+                Button("Fly adjusted shot") {
+                    session.applyAdjustedNumbers()
                 }
-
-                Button("Fly the shot") {
-                    session.confirmShot()
-                }
-                .font(.headline)
+                .font(.system(size: 22, weight: .black, design: .rounded))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
-                .background(session.draft?.canConfirm == true ? Theme.action : Theme.panel, in: Capsule())
-                .foregroundStyle(session.draft?.canConfirm == true ? Theme.background : Theme.muted)
-                .disabled(session.draft?.canConfirm != true)
+                .background(Theme.comicGold, in: Capsule())
+                .overlay(Capsule().stroke(Theme.comicInk, lineWidth: 3))
+                .foregroundStyle(Theme.comicInk)
 
-                Button("Discard shot") {
-                    session.discardReview()
+                Button("Back to the flight") {
+                    session.screen = .result
                 }
                 .frame(maxWidth: .infinity)
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(Theme.ink)
             }
             .padding(24)
         }
@@ -95,7 +63,7 @@ struct ReviewView: View {
 
     private var directionBinding: Binding<String> {
         Binding(
-            get: { session.draft?.startDirectionDegrees.map { String(format: "%.1f", $0) } ?? "" },
+            get: { session.draft?.startDirectionDegrees.map { String(format: "%.1f", $0) } ?? "0" },
             set: { session.draft?.startDirectionDegrees = Double($0) }
         )
     }
@@ -107,57 +75,15 @@ struct ReviewView: View {
         )
     }
 
-    private var spinBinding: Binding<String> {
-        Binding(
-            get: { String(format: "%.0f", session.draft?.spinRpm ?? session.selectedClub.defaultSpinRpm) },
-            set: { session.draft?.spinRpm = Double($0) ?? session.selectedClub.defaultSpinRpm }
-        )
-    }
-
     private func numberField(_ title: String, value: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.subheadline)
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(Theme.muted)
             TextField(title, text: value)
                 .keyboardType(.decimalPad)
                 .padding(12)
                 .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-    }
-}
-
-struct ReviewPlayer: View {
-    let url: URL
-    let samples: [BallSample]
-    let frameWidth: Double
-    let frameHeight: Double
-    @State private var player = AVPlayer()
-
-    var body: some View {
-        ZStack {
-            VideoPlayer(player: player)
-            GeometryReader { proxy in
-                Path { path in
-                    guard samples.count >= 2, frameWidth > 0 else { return }
-                    for (index, sample) in samples.enumerated() {
-                        let point = CGPoint(
-                            x: sample.xPixels / frameWidth * proxy.size.width,
-                            y: sample.yPixels / max(frameHeight, 1) * proxy.size.height
-                        )
-                        if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                    }
-                }
-                .stroke(Theme.comicGold, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                .shadow(color: Theme.comicInk, radius: 0, x: 1, y: 1)
-            }
-            .allowsHitTesting(false)
-        }
-        .onAppear {
-            player.replaceCurrentItem(with: AVPlayerItem(url: url))
-            player.play()
-            player.rate = 0.25
-        }
-        .onDisappear { player.pause() }
     }
 }

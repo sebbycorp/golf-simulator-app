@@ -6,6 +6,7 @@ import UIKit
 struct RangeSceneView: UIViewRepresentable {
     let result: FlightResult
     var pinYards: Double = 152
+    var flightNonce: Int = 0
     var onLanded: (() -> Void)?
 
     func makeUIView(context: Context) -> SCNView {
@@ -15,18 +16,18 @@ struct RangeSceneView: UIViewRepresentable {
         view.antialiasingMode = .multisampling4X
         view.autoenablesDefaultLighting = false
         view.isPlaying = true
-        context.coordinator.attach(view: view, result: result, pinYards: pinYards, onLanded: onLanded)
+        context.coordinator.attach(view: view, result: result, pinYards: pinYards, flightNonce: flightNonce, onLanded: onLanded)
         return view
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
-        context.coordinator.attach(view: uiView, result: result, pinYards: pinYards, onLanded: onLanded)
+        context.coordinator.attach(view: uiView, result: result, pinYards: pinYards, flightNonce: flightNonce, onLanded: onLanded)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator {
-        private var lastCarry: Double?
+        private var lastNonce: Int?
         private var displayLink: CADisplayLink?
         private weak var view: SCNView?
         private var result: FlightResult?
@@ -34,13 +35,13 @@ struct RangeSceneView: UIViewRepresentable {
         private var onLanded: (() -> Void)?
         private var landed = false
 
-        func attach(view: SCNView, result: FlightResult, pinYards: Double, onLanded: (() -> Void)?) {
+        func attach(view: SCNView, result: FlightResult, pinYards: Double, flightNonce: Int, onLanded: (() -> Void)?) {
             self.view = view
             self.onLanded = onLanded
-            if lastCarry == result.carryYards, self.result?.lateralYards == result.lateralYards {
+            if lastNonce == flightNonce {
                 return
             }
-            lastCarry = result.carryYards
+            lastNonce = flightNonce
             self.result = result
             landed = false
             ComicRangeScene.resetShot(in: view.scene, pinYards: pinYards)
@@ -97,6 +98,7 @@ enum ComicRangeScene {
 
         scene.rootNode.addChildNode(ground())
         scene.rootNode.addChildNode(fairway())
+        addFairwayStripes(to: scene.rootNode)
         scene.rootNode.addChildNode(green(pinYards: pinYards))
         scene.rootNode.addChildNode(bunker())
         scene.rootNode.addChildNode(teeBox())
@@ -110,10 +112,10 @@ enum ComicRangeScene {
         let camera = SCNNode()
         camera.name = "camera"
         camera.camera = SCNCamera()
-        camera.camera?.fieldOfView = 58
+        camera.camera?.fieldOfView = 62
         camera.camera?.zFar = 500
-        camera.position = SCNVector3(0, 4.2, 11)
-        camera.look(at: SCNVector3(0, 2.4, -40))
+        camera.position = SCNVector3(0.4, 3.4, 9.5)
+        camera.look(at: SCNVector3(0, 1.8, -18))
         scene.rootNode.addChildNode(camera)
 
         return scene
@@ -137,11 +139,25 @@ enum ComicRangeScene {
         let point = sample(result.trajectory, time: time)
         ball.position = SCNVector3(Float(point.lateralYards), Float(point.heightYards) + 0.18, Float(-point.carryYards))
         updateTracer(in: scene, result: result, time: time)
-        if let camera = scene.rootNode.childNode(withName: "camera", recursively: true) {
-            let follow = Float(-min(point.carryYards * 0.18, 28))
-            camera.position = SCNVector3(Float(point.lateralYards) * 0.15, 4.2 + Float(point.heightYards) * 0.08, 11 + follow)
-            camera.look(at: SCNVector3(Float(point.lateralYards) * 0.3, 1.6 + Float(point.heightYards) * 0.2, Float(-point.carryYards) - 18))
-        }
+        followBall(in: scene, point: point, result: result, landed: false)
+    }
+
+    static func followBall(in scene: SCNScene, point: TrajectoryPoint, result: FlightResult, landed: Bool) {
+        guard let camera = scene.rootNode.childNode(withName: "camera", recursively: true) else { return }
+        let ballX = Float(point.lateralYards)
+        let ballY = Float(point.heightYards)
+        let ballZ = Float(-point.carryYards)
+        let behind: Float = landed ? 16 : 8.5
+        let height: Float = landed ? 7.5 : (3.2 + ballY * 0.55)
+        let desired = SCNVector3(ballX * 0.35, height, ballZ + behind)
+        camera.position = SCNVector3(
+            camera.position.x + (desired.x - camera.position.x) * 0.16,
+            camera.position.y + (desired.y - camera.position.y) * 0.16,
+            camera.position.z + (desired.z - camera.position.z) * 0.16
+        )
+        let lookY = landed ? 1.2 : max(1.4, ballY * 0.85)
+        let lookZ = landed ? Float(-result.displayCarryYards) : ballZ - 10
+        camera.look(at: SCNVector3(ballX * 0.6, lookY, lookZ))
     }
 
     static func land(in scene: SCNScene, result: FlightResult) {
@@ -155,6 +171,13 @@ enum ComicRangeScene {
         let puff = landingPuff(surface: result.surface)
         puff.position = rest
         scene.rootNode.addChildNode(puff)
+        let landPoint = TrajectoryPoint(
+            timeSeconds: result.trajectory.last?.timeSeconds ?? 0,
+            carryYards: result.displayCarryYards,
+            heightYards: 0,
+            lateralYards: result.displayLateralYards
+        )
+        followBall(in: scene, point: landPoint, result: result, landed: true)
     }
 
     private static func sample(_ points: [TrajectoryPoint], time: Double) -> TrajectoryPoint {
@@ -192,8 +215,11 @@ enum ComicRangeScene {
             let end = visible[index]
             let a = SCNVector3(Float(start.lateralYards), Float(start.heightYards) + 0.2, Float(-start.carryYards))
             let b = SCNVector3(Float(end.lateralYards), Float(end.heightYards) + 0.2, Float(-end.carryYards))
-            tracer.addChildNode(tracerSegment(from: a, to: b, radius: 0.16, color: ink))
-            tracer.addChildNode(tracerSegment(from: a, to: b, radius: 0.10, color: gold))
+            tracer.addChildNode(tracerSegment(from: a, to: b, radius: 0.20, color: ink))
+            tracer.addChildNode(tracerSegment(from: a, to: b, radius: 0.12, color: gold))
+            if index % (strideBy * 3) == 0 {
+                tracer.addChildNode(speedStar(at: b))
+            }
             index += strideBy
         }
     }
@@ -227,11 +253,39 @@ enum ComicRangeScene {
     private static func fairway() -> SCNNode {
         let plane = SCNPlane(width: 36, height: 300)
         plane.cornerRadius = 8
-        plane.materials = [toon(UIColor(red: 0.22, green: 0.78, blue: 0.32, alpha: 1))]
+        plane.materials = [toon(UIColor(red: 0.18, green: 0.72, blue: 0.28, alpha: 1))]
         let node = SCNNode(geometry: plane)
         node.eulerAngles.x = -.pi / 2
         node.position = SCNVector3(0, 0.02, -140)
         return outlined(node, scale: 1.01)
+    }
+
+    private static func addFairwayStripes(to root: SCNNode) {
+        for index in 0..<16 {
+            let stripe = SCNPlane(width: 34, height: 16)
+            let light = index.isMultiple(of: 2)
+            stripe.materials = [toon(UIColor(red: light ? 0.28 : 0.16, green: light ? 0.86 : 0.64, blue: light ? 0.34 : 0.26, alpha: 1))]
+            let node = SCNNode(geometry: stripe)
+            node.eulerAngles.x = -.pi / 2
+            node.position = SCNVector3(0, 0.035, Float(-18 - index * 17))
+            root.addChildNode(node)
+        }
+    }
+
+    private static func speedStar(at position: SCNVector3) -> SCNNode {
+        let star = SCNSphere(radius: 0.28)
+        let material = SCNMaterial()
+        material.diffuse.contents = UIColor(red: 1, green: 0.92, blue: 0.35, alpha: 1)
+        material.emission.contents = UIColor(red: 1, green: 0.86, blue: 0.18, alpha: 1)
+        material.lightingModel = .constant
+        star.materials = [material]
+        let node = SCNNode(geometry: star)
+        node.position = position
+        node.runAction(.sequence([
+            .scale(to: 1.6, duration: 0.12),
+            .fadeOut(duration: 0.35)
+        ]))
+        return node
     }
 
     private static func green(pinYards: Double) -> SCNNode {
@@ -388,12 +442,12 @@ enum ComicRangeScene {
         let node = SCNNode()
         node.name = "puff"
         let particles = SCNParticleSystem()
-        particles.birthRate = 180
-        particles.emissionDuration = 0.18
-        particles.particleLifeSpan = 0.7
-        particles.spreadingAngle = 70
-        particles.particleVelocity = 4
-        particles.particleSize = surface == .green ? 0.28 : 0.38
+        particles.birthRate = 260
+        particles.emissionDuration = 0.22
+        particles.particleLifeSpan = 0.85
+        particles.spreadingAngle = 90
+        particles.particleVelocity = 6
+        particles.particleSize = surface == .green ? 0.32 : 0.46
         particles.blendMode = .alpha
         switch surface {
         case .bunker:
