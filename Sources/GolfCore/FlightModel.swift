@@ -33,8 +33,8 @@ public enum FlightModel {
         while steps < 20_000 {
             steps += 1
             let v = max(sqrt(vx * vx + vy * vy + vz * vz), 0.001)
-            let drag = 0.5 * rho * 0.24 * area * v * v
-            let lift = 0.5 * rho * 0.18 * area * v * spin * radius
+            let drag = 0.5 * rho * 0.12 * area * v * v
+            let lift = 0.5 * rho * 0.42 * area * v * spin * radius
             let ax = -(drag / mass) * (vx / v)
             let ay = -g - (drag / mass) * (vy / v) + (lift / mass) * (vx / v)
             let az = -(drag / mass) * (vz / v)

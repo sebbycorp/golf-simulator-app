@@ -13,8 +13,7 @@
 		A100000000000000000000CC /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000068 /* CameraPreview.swift */; };
 		A100000000000000000000CD /* BallTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000069 /* BallTracker.swift */; };
 		A100000000000000000000CE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006A /* RootView.swift */; };
-		A100000000000000000000CF /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006B /* SetupView.swift */; };
-		A100000000000000000000D0 /* RecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006C /* RecordView.swift */; };
+		A100000000000000000000CF /* ReadyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006B /* ReadyView.swift */; };
 		A100000000000000000000D1 /* ReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006D /* ReviewView.swift */; };
 		A100000000000000000000D2 /* CourseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006E /* CourseView.swift */; };
 		A100000000000000000000D3 /* ShotLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006F /* ShotLogView.swift */; };
@@ -37,8 +36,7 @@
 		A10000000000000000000068 /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
 		A10000000000000000000069 /* BallTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BallTracker.swift; sourceTree = "<group>"; };
 		A1000000000000000000006A /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		A1000000000000000000006B /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
-		A1000000000000000000006C /* RecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordView.swift; sourceTree = "<group>"; };
+		A1000000000000000000006B /* ReadyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadyView.swift; sourceTree = "<group>"; };
 		A1000000000000000000006D /* ReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewView.swift; sourceTree = "<group>"; };
 		A1000000000000000000006E /* CourseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseView.swift; sourceTree = "<group>"; };
 		A1000000000000000000006F /* ShotLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotLogView.swift; sourceTree = "<group>"; };
@@ -100,8 +98,7 @@
 				A10000000000000000000068 /* CameraPreview.swift */,
 				A10000000000000000000069 /* BallTracker.swift */,
 				A1000000000000000000006A /* RootView.swift */,
-				A1000000000000000000006B /* SetupView.swift */,
-				A1000000000000000000006C /* RecordView.swift */,
+				A1000000000000000000006B /* ReadyView.swift */,
 				A1000000000000000000006D /* ReviewView.swift */,
 				A1000000000000000000006E /* CourseView.swift */,
 				A1000000000000000000006F /* ShotLogView.swift */,
@@ -189,8 +186,7 @@
 				A100000000000000000000CC /* CameraPreview.swift in Sources */,
 				A100000000000000000000CD /* BallTracker.swift in Sources */,
 				A100000000000000000000CE /* RootView.swift in Sources */,
-				A100000000000000000000CF /* SetupView.swift in Sources */,
-				A100000000000000000000D0 /* RecordView.swift in Sources */,
+				A100000000000000000000CF /* ReadyView.swift in Sources */,
 				A100000000000000000000D1 /* ReviewView.swift in Sources */,
 				A100000000000000000000D2 /* CourseView.swift in Sources */,
 				A100000000000000000000D3 /* ShotLogView.swift in Sources */,
@@ -215,6 +211,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_NO_COMMON_BLOCKS = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 			};
@@ -245,7 +242,8 @@
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Range Shot listens for the club strike in hands-free bay mode so it can clip the swing automatically.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
+				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sebastian.rangeshot;
 				PRODUCT_NAME = RangeShot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -265,7 +263,7 @@
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Range Shot listens for the club strike in hands-free bay mode so it can clip the swing automatically.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sebastian.rangeshot;
 				PRODUCT_NAME = RangeShot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

@@ -11,6 +11,12 @@ final class FlightTrajectoryTests: XCTestCase {
         XCTAssertEqual(result.trajectory.last?.carryYards ?? 0, result.carryYards, accuracy: 1.5)
     }
 
+    func testCenteredShotLandsOnTheFairwayOrGreen() {
+        let result = FlightModel.fly(ShotInput(ballSpeedMph: 120, startDirectionDegrees: 0.4, launchAngleDegrees: 18))
+        XCTAssertLessThan(abs(result.lateralYards), 8)
+        XCTAssertTrue(result.surface == .fairway || result.surface == .green)
+    }
+
     func testApexIsAboveTheGround() {
         let result = FlightModel.fly(ShotInput(ballSpeedMph: 140, startDirectionDegrees: 0, launchAngleDegrees: 18))
         XCTAssertGreaterThan(result.apexYards, 8)

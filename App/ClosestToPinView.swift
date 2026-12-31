@@ -34,7 +34,8 @@ struct ClosestToPinView: View {
 
             if !session.closestRound.isComplete {
                 Button("Hit the next target") {
-                    session.screen = .record
+                    session.screen = .ready
+                    session.camera.armHandsFree()
                 }
                 .font(.headline)
                 .frame(maxWidth: .infinity)

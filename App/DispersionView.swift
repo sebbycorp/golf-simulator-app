@@ -29,7 +29,8 @@ struct DispersionView: View {
             }
 
             Button("Back") {
-                session.screen = .setup
+                session.screen = .ready
+                session.camera.armHandsFree()
             }
             .frame(maxWidth: .infinity)
             .foregroundStyle(Theme.action)

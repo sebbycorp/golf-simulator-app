@@ -7,14 +7,16 @@ public struct ShotLog: Sendable {
         self.directory = directory
     }
 
-    public func save(_ record: ShotRecord, clipURL: URL) throws {
+    public func save(_ record: ShotRecord, clipURL: URL?) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let destination = directory.appendingPathComponent(record.clipFileName)
-        if clipURL.standardizedFileURL != destination.standardizedFileURL {
-            if FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.removeItem(at: destination)
+        if let clipURL {
+            let destination = directory.appendingPathComponent(record.clipFileName)
+            if clipURL.standardizedFileURL != destination.standardizedFileURL {
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    try FileManager.default.removeItem(at: destination)
+                }
+                try FileManager.default.copyItem(at: clipURL, to: destination)
             }
-            try FileManager.default.copyItem(at: clipURL, to: destination)
         }
         let data = try JSONEncoder().encode(record)
         try data.write(to: recordURL(for: record.id), options: .atomic)
